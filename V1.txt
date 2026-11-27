@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tu Tiên - Luyện Khí</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+body { background:#0a0a12; overflow:hidden; font-family: 'Segoe UI', system-ui, sans-serif; color:#eee; }
+#gameCanvas { display:block; background:#1a2a3a; width:100vw; height:100vh; }
+
+/* HUD */
+#hud {
+  position:fixed; top:12px; left:12px; z-index:20;
+  width:220px; pointer-events:none;
+}
+.bar-wrap { margin-bottom:6px; }
+.bar-label { font-size:11px; margin-bottom:2px; opacity:.85; }
+.bar {
+  height:14px; background:#222; border:1px solid #555; border-radius:3px; overflow:hidden; position:relative;
+}
+.bar-fill { height:100%; transition:width .15s; }
+#hpFill { background:linear-gradient(90deg,#c22,#e55); }
+#mpFill { background:linear-gradient(90deg,#28a,#4cf); }
+#expFill { background:linear-gradient(90deg,#a80,#fc3); }
+.bar-text { position:absolute; top:0; left:0; right:0; text-align:center; font-size:10px; line-height:14px; text-shadow:0 0 3px #000; }
+
+/* Mini map + buttons */
+#rightPanel {
+  position:fixed; top:12px; right:12px; z-index:20;
+  display:flex; flex-direction:column; align-items:flex-end; gap:8px;
+}
+#minimap {
+  width:140px; height:90px; background:rgba(0,0,0,.65);
+  border:1px solid #666; border-radius:4px; position:relative; overflow:hidden;
+}
+#minimapCanvas { width:100%; height:100%; }
+.btn {
+  background:rgba(30,30,50,.85); border:1px solid #777; color:#eee;
+  padding:6px 12px; border-radius:4px; font-size:13px; cursor:pointer;
+  pointer-events:auto;
+}
+.btn:active { background:#444; }
+
+/* Skill buttons */
+#skills {
+  position:fixed; bottom:24px; right:18px; z-index:20;
+  display:flex; gap:10px;
+}
+.skill-btn {
+  width:58px; height:58px; border-radius:10px;
+  background:rgba(20,20,40,.85); border:2px solid #666;
+  color:#eee; font-size:12px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; cursor:pointer;
+  position:relative; pointer-events:auto;
+}
+.skill-btn .cd {
+  position:absolute; inset:0; background:rgba(0,0,0,.65);
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; font-weight:bold; border-radius:8px;
+}
+.skill-btn.active { border-color:#fc3; box-shadow:0 0 8px #fc3; }
+
+/* Virtual joystick */
+#joystickZone {
+  position:fixed; bottom:20px; left:20px; width:140px; height:140px; z-index:20;
+  pointer-events:auto;
+}
+#joystickBase {
+  width:120px; height:120px; border-radius:50%;
+  background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.25);
+  position:absolute; left:10px; top:10px;
+}
+#joystickKnob {
+  width:50px; height:50px; border-radius:50%;
+  background:rgba(255,255,255,.45); position:absolute;
+  left:45px; top:45px; pointer-events:none;
+}
+
+/* Panels */
+.panel {
+  position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:rgba(15,15,30,.95); border:1px solid #666; border-radius:8px;
+  padding:16px; z-index:30; min-width:280px; max-width:90vw;
+  display:none;
+}
+.panel h3 { margin-bottom:12px; color:#fc3; font-size:16px; }
+.panel .close { position:absolute; top:8px; right:12px; cursor:pointer; font-size:18px; color:#aaa; }
+.stat-row { display:flex; justify-content:space-between; margin:4px 0; font-size:13px; }
+.equip-slot {
+  display:inline-block; width:70px; height:70px; margin:4px;
+  background:#222; border:1px solid #555; border-radius:4px;
+  text-align:center; font-size:11px; padding-top:8px; vertical-align:top;
+}
+.inv-item {
+  display:inline-block; background:#2a2a3a; border:1px solid #555;
+  padding:4px 8px; margin:3px; border-radius:3px; font-size:12px; cursor:pointer;
+}
+
+/* Dialogue */
+#dialogue {
+  position:fixed; bottom:160px; left:50%; transform:translateX(-50%);
+  background:rgba(10,10,25,.92); border:1px solid #666; border-radius:8px;
+  padding:14px 18px; max-width:420px; width:90%; z-index:25;
+  display:none; font-size:14px; line-height:1.45;
+}
+#dialogue .name { color:#fc3; margin-bottom:6px; font-weight:600; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="bar-wrap">
+    <div class="bar-label">Sinh Lực</div>
+    <div class="bar"><div class="bar-fill" id="hpFill"></div><div class="bar-text" id="hpText"></div></div>
+  </div>
+  <div class="bar-wrap">
+    <div class="bar-label">Linh Lực</div>
+    <div class="bar"><div class="bar-fill" id="mpFill"></div><div class="bar-text" id="mpText"></div></div>
+  </div>
+  <div class="bar-wrap">
+    <div class="bar-label">Kinh Nghiệm</div>
+    <div class="bar"><div class="bar-fill" id="expFill"></div><div class="bar-text" id="expText"></div></div>
+  </div>
+  <div style="font-size:12px;margin-top:4px;opacity:.9" id="levelText">Cảnh giới: Luyện Khí kỳ 1</div>
+</div>
+
+<!-- Right panel -->
+<div id="rightPanel">
+  <div id="minimap"><canvas id="minimapCanvas" width="140" height="90"></canvas></div>
+  <button class="btn" id="btnChar">Nhân Vật</button>
+  <button class="btn" id="btnBag">Túi Đồ</button>
+</div>
+
+<!-- Skills -->
+<div id="skills">
+  <div class="skill-btn" data-skill="0">Kiếm<br>Khí<div class="cd" style="display:none"></div></div>
+  <div class="skill-btn" data-skill="1">Hỏa<br>Cầu<div class="cd" style="display:none"></div></div>
+  <div class="skill-btn" data-skill="2">Đột<br>Kích<div class="cd" style="display:none"></div></div>
+</div>
+
+<!-- Joystick -->
+<div id="joystickZone">
+  <div id="joystickBase"><div id="joystickKnob"></div></div>
+</div>
+
+<!-- Character panel -->
+<div class="panel" id="charPanel">
+  <span class="close" onclick="closePanels()">×</span>
+  <h3>Nhân Vật</h3>
+  <div id="charStats"></div>
+  <div style="margin-top:12px;font-size:13px;color:#aaa">Trang bị</div>
+  <div id="equipSlots"></div>
+</div>
+
+<!-- Bag panel -->
+<div class="panel" id="bagPanel">
+  <span class="close" onclick="closePanels()">×</span>
+  <h3>Túi Đồ</h3>
+  <div id="bagContent"></div>
+</div>
+
+<!-- Dialogue -->
+<div id="dialogue">
+  <div class="name" id="dlgName"></div>
+  <div id="dlgText"></div>
+  <div style="margin-top:10px;text-align:right">
+    <button class="btn" onclick="closeDialogue()" style="font-size:12px">Đóng</button>
+  </div>
+</div>
+
+<script>
+// ==================== CORE ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const mmCanvas = document.getElementById('minimapCanvas');
+const mmCtx = mmCanvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ==================== DATA ====================
+const maps = [
+  {
+    id: 0, name: "Làng Thanh Vân", safe: true,
+    width: 2200, groundY: 0,
+    platforms: [
+      {x:0,y:520,w:2200,h:200},
+      {x:300,y:420,w:180,h:20},
+      {x:600,y:360,w:160,h:20},
+      {x:950,y:400,w:200,h:20},
+      {x:1400,y:380,w:150,h:20},
+    ],
+    portals: [
+      {x:1950,y:440,w:60,h:80, toMap:1, toX:80, label:"Rừng Ngoại"}
+    ],
+    npcs: [
+      {x:420,y:470, name:"Lão Thôn Trưởng", type:"quest",
+       dialogue:["Hoan nghênh thiếu hiệp đến Thanh Vân thôn.",
+                 "Bên ngoài rừng có yêu thú quấy rối. Ngươi đi diệt 5 con rồi quay lại tìm ta.",
+                 "Ta sẽ thưởng cho ngươi một thanh Mộc Kiếm."]},
+      {x:780,y:470, name:"Dược Sư", type:"shop",
+       dialogue:["Ta bán dược liệu và đan dược. Hiện tại chưa mở shop đầy đủ."]}
+    ],
+    monsters: []
+  },
+  {
+    id: 1, name: "Rừng Ngoại Thành", safe: false,
+    width: 2800, groundY: 0,
+    platforms: [
+      {x:0,y:520,w:2800,h:200},
+      {x:250,y:430,w:140,h:18},
+      {x:500,y:370,w:160,h:18},
+      {x:800,y:410,w:120,h:18},
+      {x:1100,y:340,w:180,h:18},
+      {x:1450,y:390,w:140,h:18},
+      {x:1800,y:350,w:160,h:18},
+      {x:2200,y:420,w:150,h:18},
+    ],
+    portals: [
+      {x:40,y:440,w:60,h:80, toMap:0, toX:1900, label:"Về Làng"},
+      {x:2550,y:440,w:60,h:80, toMap:2, toX:80, label:"Núi Luyện"}
+    ],
+    npcs: [],
+    monsters: [
+      {x:400,y:480, type:0}, {x:700,y:480, type:0}, {x:1000,y:480, type:0},
+      {x:1300,y:480, type:1}, {x:1600,y:480, type:0}, {x:1900,y:480, type:1},
+      {x:2300,y:480, type:0}
+    ]
+  },
+  {
+    id: 2, name: "Núi Luyện Khí", safe: false,
+    width: 2400, groundY: 0,
+    platforms: [
+      {x:0,y:520,w:2400,h:200},
+      {x:200,y:440,w:120,h:18},
+      {x:450,y:380,w:140,h:18},
+      {x:750,y:320,w:160,h:18},
+      {x:1100,y:370,w:130,h:18},
+      {x:1450,y:300,w:180,h:18},
+      {x:1850,y:360,w:150,h:18},
+    ],
+    portals: [
+      {x:40,y:440,w:60,h:80, toMap:1, toX:2500, label:"Về Rừng"}
+    ],
+    npcs: [
+      {x:900,y:470, name:"Sư Phụ Huyền Cơ", type:"master",
+       dialogue:["Con đã đến được đây rồi à.",
+                 "Ta có thể dạy con vài đạo thuật cơ bản.",
+                 "Hiện tại con hãy luyện kỹ năng đã có cho thành thục trước."]}
+    ],
+    monsters: [
+      {x:350,y:480, type:1}, {x:600,y:480, type:1}, {x:950,y:480, type:2},
+      {x:1300,y:480, type:1}, {x:1600,y:480, type:2}, {x:2000,y:480, type:1}
+    ]
+  }
+];
+
+const monsterTypes = [
+  {name:"Yêu Thỏ", hp:40, atk:6, color:"#c84", w:28, h:28, exp:12},
+  {name:"Sói Xám", hp:80, atk:12, color:"#888", w:36, h:32, exp:25},
+  {name:"Hổ Yêu", hp:150, atk:20, color:"#a63", w:44, h:38, exp:50}
+];
+
+const skills = [
+  {name:"Kiếm Khí", mp:8, cd:1.2, dmg:18, range:90, type:"melee"},
+  {name:"Hỏa Cầu", mp:15, cd:2.5, dmg:32, range:220, type:"ranged"},
+  {name:"Đột Kích", mp:12, cd:3.5, dmg:25, range:140, type:"dash"}
+];
+
+// ==================== PLAYER ====================
+const player = {
+  x: 350, y: 450, vx: 0, vy: 0,
+  w: 24, h: 36,
+  facing: 1,
+  onGround: false,
+  hp: 100, maxHp: 100,
+  mp: 60, maxMp: 60,
+  exp: 0, maxExp: 100,
+  level: 1, realm: "Luyện Khí kỳ 1",
+  atk: 12, def: 4,
+  inv: [
+    {id:"moc_kiem", name:"Mộc Kiếm", type:"weapon", atk:8, desc:"Kiếm gỗ cơ bản"},
+    {id:"huyet_tinh", name:"Huyết Tinh Thảo", type:"herb", qty:3},
+    {id:"hoi_linh_dan", name:"Hồi Linh Đan", type:"consumable", qty:2, healMp:30}
+  ],
+  equip: { weapon: null, armor: null, accessory: null },
+  anim: "idle", animFrame: 0, animTimer: 0,
+  attackTimer: 0,
+  skillCd: [0,0,0],
+  invuln: 0
+};
+
+let currentMap = 0;
+let cameraX = 0;
+let monsters = [];
+let projectiles = [];
+let particles = [];
+let questProgress = { kill: 0, target: 5, done: false, rewarded: false };
+
+// ==================== INPUT ====================
+const input = { left:false, right:false, jump:false, joyX:0, joyY:0 };
+let joyActive = false, joyId = null;
+const joyBase = document.getElementById('joystickBase');
+const joyKnob = document.getElementById('joystickKnob');
+const joyZone = document.getElementById('joystickZone');
+
+function handleJoyStart(e) {
+  e.preventDefault();
+  const t = e.changedTouches ? e.changedTouches[0] : e;
+  joyActive = true;
+  joyId = t.identifier !== undefined ? t.identifier : 'mouse';
+  moveJoy(t.clientX, t.clientY);
+}
+function handleJoyMove(e) {
+  if (!joyActive) return;
+  e.preventDefault();
+  const touches = e.changedTouches || [e];
+  for (let t of touches) {
+    if (t.identifier === joyId || joyId === 'mouse') {
+      moveJoy(t.clientX, t.clientY);
+      break;
+    }
+  }
+}
+function handleJoyEnd(e) {
+  if (!joyActive) return;
+  const touches = e.changedTouches || [e];
+  for (let t of touches) {
+    if (t.identifier === joyId || joyId === 'mouse') {
+      joyActive = false; joyId = null;
+      input.joyX = 0; input.joyY = 0;
+      joyKnob.style.left = '45px'; joyKnob.style.top = '45px';
+      break;
+    }
+  }
+}
+function moveJoy(cx, cy) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx0 = rect.left + rect.width/2;
+  const cy0 = rect.top + rect.height/2;
+  let dx = cx - cx0, dy = cy - cy0;
+  const max = 38;
+  const len = Math.sqrt(dx*dx+dy*dy);
+  if (len > max) { dx = dx/len*max; dy = dy/len*max; }
+  joyKnob.style.left = (45 + dx) + 'px';
+  joyKnob.style.top = (45 + dy) + 'px';
+  input.joyX = dx / max;
+  input.joyY = dy / max;
+}
+
+joyZone.addEventListener('mousedown', handleJoyStart);
+window.addEventListener('mousemove', handleJoyMove);
+window.addEventListener('mouseup', handleJoyEnd);
+joyZone.addEventListener('touchstart', handleJoyStart, {passive:false});
+window.addEventListener('touchmove', handleJoyMove, {passive:false});
+window.addEventListener('touchend', handleJoyEnd);
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+  if (e.code === 'KeyW' || e.code === 'Space' || e.code === 'ArrowUp') input.jump = true;
+  if (e.code === 'KeyJ') useSkill(0);
+  if (e.code === 'KeyK') useSkill(1);
+  if (e.code === 'KeyL') useSkill(2);
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+  if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+  if (e.code === 'KeyW' || e.code === 'Space' || e.code === 'ArrowUp') input.jump = false;
+});
+
+// Skill buttons
+document.querySelectorAll('.skill-btn').forEach(btn => {
+  btn.addEventListener('click', () => useSkill(+btn.dataset.skill));
+  btn.addEventListener('touchstart', e => { e.preventDefault(); useSkill(+btn.dataset.skill); });
+});
+
+document.getElementById('btnChar').onclick = () => { closePanels(); openChar(); };
+document.getElementById('btnBag').onclick = () => { closePanels(); openBag(); };
+
+// ==================== GAME LOGIC ====================
+function loadMap(id, px) {
+  currentMap = id;
+  const m = maps[id];
+  player.x = px !== undefined ? px : 100;
+  player.y = 450;
+  player.vx = 0; player.vy = 0;
+  monsters = m.monsters.map(mo => {
+    const t = monsterTypes[mo.type];
+    return {
+      x: mo.x, y: mo.y, vx: 0, facing: -1,
+      hp: t.hp, maxHp: t.hp, type: mo.type,
+      w: t.w, h: t.h, atk: t.atk, exp: t.exp,
+      anim: 0, dead: false, hitTimer: 0
+    };
+  });
+  projectiles = [];
+}
+
+function getMap() { return maps[currentMap]; }
+
+function useSkill(idx) {
+  if (player.skillCd[idx] > 0 || player.mp < skills[idx].mp) return;
+  const sk = skills[idx];
+  player.mp -= sk.mp;
+  player.skillCd[idx] = sk.cd;
+  player.anim = "attack";
+  player.animTimer = 0.35;
+  player.attackTimer = 0.3;
+
+  if (sk.type === "melee") {
+    monsters.forEach(m => {
+      if (m.dead) return;
+      const dx = (m.x + m.w/2) - (player.x + player.w/2);
+      if (Math.sign(dx) === player.facing && Math.abs(dx) < sk.range && Math.abs(m.y - player.y) < 50) {
+        hurtMonster(m, sk.dmg + player.atk);
+      }
+    });
+    spawnSlash(player.x + (player.facing>0?player.w:0), player.y + 10, player.facing);
+  } else if (sk.type === "ranged") {
+    projectiles.push({
+      x: player.x + player.w/2, y: player.y + 12,
+      vx: player.facing * 7, vy: 0, dmg: sk.dmg + player.atk*0.6,
+      life: 1.2, color: "#f63"
+    });
+  } else if (sk.type === "dash") {
+    player.vx = player.facing * 14;
+    player.invuln = 0.4;
+    monsters.forEach(m => {
+      if (m.dead) return;
+      const dx = Math.abs((m.x+m.w/2) - (player.x+player.w/2));
+      if (dx < sk.range && Math.abs(m.y-player.y)<40) hurtMonster(m, sk.dmg + player.atk);
+    });
+  }
+  updateHUD();
+}
+
+function hurtMonster(m, dmg) {
+  m.hp -= dmg;
+  m.hitTimer = 0.2;
+  spawnHit(m.x + m.w/2, m.y + m.h/2);
+  if (m.hp <= 0) {
+    m.dead = true;
+    player.exp += m.exp;
+    if (!questProgress.done && currentMap === 1) {
+      questProgress.kill++;
+      if (questProgress.kill >= questProgress.target) questProgress.done = true;
+    }
+    checkLevelUp();
+  }
+}
+
+function checkLevelUp() {
+  while (player.exp >= player.maxExp) {
+    player.exp -= player.maxExp;
+    player.level++;
+    player.maxExp = Math.floor(player.maxExp * 1.45);
+    player.maxHp += 18; player.hp = player.maxHp;
+    player.maxMp += 10; player.mp = player.maxMp;
+    player.atk += 3; player.def += 1;
+    player.realm = "Luyện Khí kỳ " + player.level;
+  }
+  updateHUD();
+}
+
+function spawnSlash(x,y,dir) {
+  particles.push({x,y, vx:dir*3, life:0.25, type:"slash", dir});
+}
+function spawnHit(x,y) {
+  for (let i=0;i<6;i++) {
+    particles.push({
+      x, y, vx:(Math.random()-0.5)*4, vy:(Math.random()-0.5)*4,
+      life:0.4, type:"spark", color:"#fc6"
+    });
+  }
+}
+
+function update(dt) {
+  const map = getMap();
+  // movement
+  let move = input.joyX;
+  if (input.left) move = -1;
+  if (input.right) move = 1;
+  const speed = 3.2;
+  player.vx = move * speed;
+  if (Math.abs(move) > 0.15) {
+    player.facing = move > 0 ? 1 : -1;
+    if (player.anim !== "attack") player.anim = "run";
+  } else if (player.anim !== "attack") player.anim = "idle";
+
+  if (input.jump && player.onGround) {
+    player.vy = -9.5;
+    player.onGround = false;
+  }
+
+  player.vy += 0.45; // gravity
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // collision platforms
+  player.onGround = false;
+  for (const p of map.platforms) {
+    if (player.x + player.w > p.x && player.x < p.x + p.w) {
+      if (player.vy >= 0 && player.y + player.h >= p.y && player.y + player.h <= p.y + 20 + player.vy) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      }
+    }
+  }
+  // bounds
+  if (player.x < 0) player.x = 0;
+  if (player.x > map.width - player.w) player.x = map.width - player.w;
+  if (player.y > 600) { player.y = 450; player.vy = 0; player.hp -= 15; updateHUD(); }
+
+  // portals
+  for (const portal of map.portals) {
+    if (player.x + player.w > portal.x && player.x < portal.x + portal.w &&
+        player.y + player.h > portal.y && player.y < portal.y + portal.h) {
+      loadMap(portal.toMap, portal.toX);
+      return;
+    }
+  }
+
+  // monsters AI
+  monsters.forEach(m => {
+    if (m.dead) return;
+    m.hitTimer -= dt;
+    const dx = player.x - m.x;
+    if (Math.abs(dx) < 260) {
+      m.facing = dx > 0 ? 1 : -1;
+      m.x += m.facing * 1.1;
+      if (Math.abs(dx) < 30 && Math.abs(player.y - m.y) < 30 && player.invuln <= 0) {
+        player.hp -= Math.max(1, m.atk - player.def);
+        player.invuln = 0.8;
+        player.vx = -m.facing * 6;
+        updateHUD();
+        if (player.hp <= 0) {
+          player.hp = player.maxHp;
+          loadMap(0, 350);
+        }
+      }
+    }
+    for (const p of map.platforms) {
+      if (m.x + m.w > p.x && m.x < p.x + p.w && m.y + m.h >= p.y - 2 && m.y + m.h <= p.y + 25) {
+        m.y = p.y - m.h;
+      }
+    }
+  });
+
+  // projectiles
+  for (let i=projectiles.length-1;i>=0;i--) {
+    const pr = projectiles[i];
+    pr.x += pr.vx; pr.life -= dt;
+    let hit = false;
+    monsters.forEach(m => {
+      if (m.dead) return;
+      if (pr.x > m.x && pr.x < m.x+m.w && pr.y > m.y && pr.y < m.y+m.h) {
+        hurtMonster(m, pr.dmg); hit = true;
+      }
+    });
+    if (pr.life <= 0 || hit) projectiles.splice(i,1);
+  }
+
+  // particles
+  for (let i=particles.length-1;i>=0;i--) {
+    const p = particles[i];
+    p.x += p.vx || 0; p.y += p.vy || 0; p.life -= dt;
+    if (p.life <= 0) particles.splice(i,1);
+  }
+
+  // timers
+  player.invuln -= dt;
+  player.attackTimer -= dt;
+  if (player.anim === "attack") {
+    player.animTimer -= dt;
+    if (player.animTimer <= 0) player.anim = "idle";
+  }
+  player.animFrame += dt * (player.anim==="run" ? 10 : 4);
+  for (let i=0;i<3;i++) if (player.skillCd[i] > 0) player.skillCd[i] -= dt;
+
+  // camera
+  cameraX = player.x - W * 0.4;
+  if (cameraX < 0) cameraX = 0;
+  if (cameraX > map.width - W) cameraX = Math.max(0, map.width - W);
+
+  // mp regen
+  player.mp = Math.min(player.maxMp, player.mp + dt * 2.5);
+  updateSkillUI();
+}
+
+function updateHUD() {
+  document.getElementById('hpFill').style.width = (player.hp/player.maxHp*100)+'%';
+  document.getElementById('mpFill').style.width = (player.mp/player.maxMp*100)+'%';
+  document.getElementById('expFill').style.width = (player.exp/player.maxExp*100)+'%';
+  document.getElementById('hpText').textContent = Math.ceil(player.hp)+'/'+player.maxHp;
+  document.getElementById('mpText').textContent = Math.ceil(player.mp)+'/'+player.maxMp;
+  document.getElementById('expText').textContent = player.exp+'/'+player.maxExp;
+  document.getElementById('levelText').textContent = 'Cảnh giới: ' + player.realm;
+}
+
+function updateSkillUI() {
+  document.querySelectorAll('.skill-btn').forEach((btn,i) => {
+    const cd = btn.querySelector('.cd');
+    if (player.skillCd[i] > 0) {
+      cd.style.display = 'flex';
+      cd.textContent = player.skillCd[i].toFixed(1);
+    } else cd.style.display = 'none';
+  });
+}
+
+// ==================== RENDER ====================
+function drawPixelPlayer(x, y, facing, anim, frame) {
+  ctx.save();
+  ctx.translate(x + 12, y);
+  if (facing < 0) ctx.scale(-1,1);
+  // body
+  ctx.fillStyle = "#4a8";
+  ctx.fillRect(-6, 8, 12, 16); // torso
+  // head
+  ctx.fillStyle = "#fdb";
+  ctx.fillRect(-5, 0, 10, 10);
+  // hair
+  ctx.fillStyle = "#234";
+  ctx.fillRect(-6, -2, 12, 5);
+  // eyes
+  ctx.fillStyle = "#111";
+  ctx.fillRect(1, 3, 3, 2);
+  // legs
+  const legOff = anim === "run" ? Math.sin(frame)*4 : 0;
+  ctx.fillStyle = "#345";
+  ctx.fillRect(-5, 24, 5, 12 + (anim==="run"?legOff:0));
+  ctx.fillRect(1, 24, 5, 12 - (anim==="run"?legOff:0));
+  // arm
+  ctx.fillStyle = "#fdb";
+  if (anim === "attack") {
+    ctx.fillRect(6, 10, 14, 4);
+    ctx.fillStyle = "#ccc";
+    ctx.fillRect(18, 8, 16, 5);
+  } else {
+    ctx.fillRect(5, 10, 4, 10);
+  }
+  ctx.restore();
+}
+
+function drawPixelMonster(m) {
+  if (m.dead) return;
+  const t = monsterTypes[m.type];
+  ctx.save();
+  ctx.translate(m.x + m.w/2, m.y);
+  if (m.facing < 0) ctx.scale(-1,1);
+  if (m.hitTimer > 0) ctx.globalAlpha = 0.5;
+  ctx.fillStyle = t.color;
+  ctx.fillRect(-m.w/2, 0, m.w, m.h);
+  // eyes
+  ctx.fillStyle = "#f22";
+  ctx.fillRect(2, 6, 5, 4);
+  ctx.fillRect(-7, 6, 5, 4);
+  if (m.type === 0) {
+    ctx.fillRect(-4, -10, 4, 12);
+    ctx.fillRect(2, -10, 4, 12);
+  }
+  ctx.globalAlpha = 1;
+  if (m.hp < m.maxHp) {
+    ctx.fillStyle = "#333";
+    ctx.fillRect(-m.w/2, -8, m.w, 4);
+    ctx.fillStyle = "#e33";
+    ctx.fillRect(-m.w/2, -8, m.w * (m.hp/m.maxHp), 4);
+  }
+  ctx.restore();
+}
+
+function drawBackground() {
+  const grd = ctx.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0, "#1a3a5c");
+  grd.addColorStop(0.5, "#2a5a7a");
+  grd.addColorStop(1, "#3a7a6a");
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,W,H);
+
+  // sun
+  ctx.fillStyle = "#ffd866";
+  ctx.beginPath();
+  ctx.arc(W*0.75 - cameraX*0.05, 90, 38, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,220,100,0.25)";
+  ctx.beginPath();
+  ctx.arc(W*0.75 - cameraX*0.05, 90, 60, 0, Math.PI*2);
+  ctx.fill();
+
+  // far mountains
+  ctx.fillStyle = "#2a4a5a";
+  const baseY = H * 0.55;
+  for (let i = -1; i < 8; i++) {
+    const mx = i * 320 - (cameraX * 0.15) % 320;
+    ctx.beginPath();
+    ctx.moveTo(mx, baseY + 80);
+    ctx.lineTo(mx + 100, baseY - 60);
+    ctx.lineTo(mx + 200, baseY + 40);
+    ctx.lineTo(mx + 280, baseY - 30);
+    ctx.lineTo(mx + 360, baseY + 80);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // closer hills
+  ctx.fillStyle = "#3a6a4a";
+  for (let i = -1; i < 10; i++) {
+    const hx = i * 260 - (cameraX * 0.35) % 260;
+    ctx.beginPath();
+    ctx.moveTo(hx, H);
+    ctx.quadraticCurveTo(hx + 80, H - 120, hx + 160, H);
+    ctx.quadraticCurveTo(hx + 220, H - 70, hx + 300, H);
+    ctx.fill();
+  }
+  // red flowers
+  ctx.fillStyle = "#c33";
+  for (let i = 0; i < 25; i++) {
+    const fx = ((i * 97 + 50) - cameraX * 0.4) % (W + 100) - 20;
+    const fy = H - 70 - (i % 5) * 12;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 3 + (i%3), 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function draw() {
+  const map = getMap();
+  drawBackground();
+
+  // platforms
+  ctx.fillStyle = "#5a4a3a";
+  map.platforms.forEach(p => {
+    ctx.fillRect(p.x - cameraX, p.y, p.w, p.h);
+    ctx.fillStyle = "#4a8a4a";
+    ctx.fillRect(p.x - cameraX, p.y, p.w, 6);
+    ctx.fillStyle = "#5a4a3a";
+  });
+
+  // portals
+  map.portals.forEach(p => {
+    ctx.fillStyle = "rgba(100,180,255,0.35)";
+    ctx.fillRect(p.x - cameraX, p.y, p.w, p.h);
+    ctx.strokeStyle = "#8cf";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x - cameraX, p.y, p.w, p.h);
+    ctx.fillStyle = "#cdf";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(p.label, p.x - cameraX - 5, p.y - 6);
+  });
+
+  // NPCs
+  map.npcs.forEach(n => {
+    ctx.fillStyle = "#da8";
+    ctx.fillRect(n.x - cameraX, n.y, 22, 34);
+    ctx.fillStyle = "#fdb";
+    ctx.fillRect(n.x - cameraX + 3, n.y - 8, 16, 12);
+    ctx.fillStyle = "#fc3";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(n.name, n.x - cameraX - 10, n.y - 14);
+    if (Math.abs(player.x - n.x) < 50 && Math.abs(player.y - n.y) < 40) {
+      ctx.fillStyle = "#fff";
+      ctx.fillText("[E] Nói chuyện", n.x - cameraX - 15, n.y - 28);
+    }
+  });
+
+  // monsters
+  monsters.forEach(drawPixelMonster);
+
+  // player
+  if (player.invuln <= 0 || Math.floor(player.invuln*10)%2 === 0) {
+    drawPixelPlayer(player.x - cameraX, player.y, player.facing, player.anim, player.animFrame);
+  }
+
+  // projectiles
+  projectiles.forEach(pr => {
+    ctx.fillStyle = pr.color;
+    ctx.beginPath();
+    ctx.arc(pr.x - cameraX, pr.y, 7, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // particles
+  particles.forEach(p => {
+    if (p.type === "slash") {
+      ctx.strokeStyle = "#adf";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.x - cameraX, p.y);
+      ctx.lineTo(p.x - cameraX + p.dir*30, p.y - 8);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color || "#fc6";
+      ctx.globalAlpha = Math.max(0, p.life*2);
+      ctx.fillRect(p.x - cameraX, p.y, 3, 3);
+      ctx.globalAlpha = 1;
+    }
+  });
+
+  // map name
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(W/2 - 70, 8, 140, 22);
+  ctx.fillStyle = "#eee";
+  ctx.font = "13px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(map.name, W/2, 24);
+  ctx.textAlign = "left";
+
+  drawMinimap();
+}
+
+function drawMinimap() {
+  const map = getMap();
+  mmCtx.fillStyle = "#111";
+  mmCtx.fillRect(0,0,140,90);
+  const scaleX = 140 / map.width;
+  const scaleY = 90 / 600;
+  mmCtx.fillStyle = "#456";
+  map.platforms.forEach(p => {
+    mmCtx.fillRect(p.x*scaleX, p.y*scaleY, p.w*scaleX, 4);
+  });
+  mmCtx.fillStyle = "#4af";
+  map.portals.forEach(p => mmCtx.fillRect(p.x*scaleX, p.y*scaleY, 4, 6));
+  mmCtx.fillStyle = "#e44";
+  monsters.forEach(m => { if(!m.dead) mmCtx.fillRect(m.x*scaleX, m.y*scaleY, 3, 3); });
+  mmCtx.fillStyle = "#4f8";
+  mmCtx.fillRect(player.x*scaleX, player.y*scaleY, 4, 4);
+}
+
+// ==================== UI PANELS ====================
+function openChar() {
+  const el = document.getElementById('charStats');
+  el.innerHTML = `
+    <div class="stat-row"><span>Cảnh giới</span><span>${player.realm}</span></div>
+    <div class="stat-row"><span>Sinh lực</span><span>${Math.ceil(player.hp)}/${player.maxHp}</span></div>
+    <div class="stat-row"><span>Linh lực</span><span>${Math.ceil(player.mp)}/${player.maxMp}</span></div>
+    <div class="stat-row"><span>Công kích</span><span>${player.atk}</span></div>
+    <div class="stat-row"><span>Phòng ngự</span><span>${player.def}</span></div>
+    <div class="stat-row"><span>Kinh nghiệm</span><span>${player.exp}/${player.maxExp}</span></div>
+  `;
+  const eq = document.getElementById('equipSlots');
+  eq.innerHTML = `
+    <div class="equip-slot">Vũ khí<br>${player.equip.weapon ? player.equip.weapon.name : "—"}</div>
+    <div class="equip-slot">Áo giáp<br>${player.equip.armor ? player.equip.armor.name : "—"}</div>
+    <div class="equip-slot">Phụ kiện<br>${player.equip.accessory ? player.equip.accessory.name : "—"}</div>
+  `;
+  document.getElementById('charPanel').style.display = 'block';
+}
+
+function openBag() {
+  const el = document.getElementById('bagContent');
+  if (player.inv.length === 0) {
+    el.innerHTML = '<div style="opacity:.6">Túi trống</div>';
+  } else {
+    el.innerHTML = player.inv.map((it,i) =>
+      `<div class="inv-item" onclick="useItem(${i})">${it.name}${it.qty?(' x'+it.qty):''}</div>`
+    ).join('');
+  }
+  document.getElementById('bagPanel').style.display = 'block';
+}
+
+function closePanels() {
+  document.getElementById('charPanel').style.display = 'none';
+  document.getElementById('bagPanel').style.display = 'none';
+}
+
+function useItem(idx) {
+  const it = player.inv[idx];
+  if (!it) return;
+  if (it.type === "weapon") {
+    if (player.equip.weapon) player.inv.push(player.equip.weapon);
+    player.equip.weapon = it;
+    player.atk = 12 + (it.atk || 0);
+    player.inv.splice(idx,1);
+    alert("Đã trang bị " + it.name);
+  } else if (it.type === "consumable") {
+    if (it.healMp) player.mp = Math.min(player.maxMp, player.mp + it.healMp);
+    it.qty--;
+    if (it.qty <= 0) player.inv.splice(idx,1);
+    updateHUD();
+  }
+  openBag();
+}
+
+function closeDialogue() {
+  document.getElementById('dialogue').style.display = 'none';
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'KeyE') {
+    const map = getMap();
+    for (const n of map.npcs) {
+      if (Math.abs(player.x - n.x) < 55 && Math.abs(player.y - n.y) < 45) {
+        showDialogue(n);
+        break;
+      }
+    }
+  }
+});
+
+function showDialogue(npc) {
+  document.getElementById('dlgName').textContent = npc.name;
+  let text = npc.dialogue[0];
+  if (npc.type === "quest") {
+    if (questProgress.done && !questProgress.rewarded) {
+      text = "Ngươi đã diệt đủ yêu thú! Đây là phần thưởng: Mộc Kiếm.";
+      player.inv.push({id:"moc_kiem", name:"Mộc Kiếm", type:"weapon", atk:8});
+      questProgress.rewarded = true;
+    } else if (questProgress.rewarded) {
+      text = "Làng đã yên ổn hơn nhờ ngươi. Hãy tiếp tục tu luyện.";
+    } else {
+      text = npc.dialogue[1] + ` (Hiện tại: ${questProgress.kill}/${questProgress.target})`;
+    }
+  }
+  document.getElementById('dlgText').textContent = text;
+  document.getElementById('dialogue').style.display = 'block';
+}
+
+// ==================== LOOP ====================
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last)/1000);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loadMap(0);
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
