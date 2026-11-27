@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Tu Tiên - Luyện Khí v3</title>
+<title>Tu Tiên - Luyện Khí v4</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#eee}
@@ -26,6 +26,9 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
 #joystickZone{position:fixed;bottom:12px;left:12px;width:120px;height:120px;z-index:20;pointer-events:auto}
 #joystickBase{width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18);position:absolute;left:10px;top:10px}
 #joystickKnob{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.35);position:absolute;left:39px;top:39px;pointer-events:none}
+#jumpBtn{position:fixed;bottom:30px;left:145px;width:56px;height:56px;border-radius:50%;background:rgba(40,80,120,.85);border:2px solid #6af;color:#cef;font-size:12px;font-weight:bold;z-index:20;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer}
+#jumpBtn:active{background:#2a5a8a}
+#flyHint{position:fixed;bottom:100px;left:20px;font-size:10px;color:#8cf;opacity:.8;z-index:15;pointer-events:none}
 .panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,24,.97);border:1px solid #444;border-radius:7px;padding:12px;z-index:30;min-width:280px;max-width:92vw;max-height:78vh;overflow-y:auto;display:none}
 .panel h3{margin-bottom:8px;color:#fc3;font-size:14px}
 .panel .close{position:absolute;top:5px;right:9px;cursor:pointer;font-size:17px;color:#888}
@@ -36,6 +39,8 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
 .skill-learn{background:#152015;border:1px solid #3a5;padding:5px 7px;margin:3px 0;border-radius:3px;font-size:11px;cursor:pointer}
 .skill-learn.owned{opacity:.45;cursor:default}
 .recipe{background:#201515;border:1px solid #733;padding:5px 7px;margin:3px 0;border-radius:3px;font-size:11px;cursor:pointer}
+.shop-item{background:#1a1a28;border:1px solid #456;padding:5px 8px;margin:3px 0;border-radius:3px;font-size:11px;cursor:pointer}
+.shop-item:hover{border-color:#8cf}
 .tab-btn{display:inline-block;padding:3px 8px;margin:1px;background:#1a1a1a;border:1px solid #444;border-radius:2px;font-size:10px;cursor:pointer}
 .tab-btn.active{background:#2a2a15;border-color:#fc3;color:#fc3}
 .quest-item{background:#1a1a28;border:1px solid #445;padding:6px 8px;margin:4px 0;border-radius:3px;font-size:11px;cursor:pointer}
@@ -44,6 +49,7 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
 #dialogue{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);background:rgba(6,6,18,.95);border:1px solid #444;border-radius:7px;padding:10px 14px;max-width:380px;width:90%;z-index:25;display:none;font-size:12px;line-height:1.35}
 #dialogue .name{color:#fc3;margin-bottom:4px;font-weight:600}
 #questHint{position:fixed;top:90px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #555;padding:4px 12px;border-radius:4px;font-size:11px;z-index:15;pointer-events:none;display:none}
+#goldUI{position:fixed;top:70px;left:8px;font-size:11px;color:#fc3;z-index:20;pointer-events:none}
 </style>
 </head>
 <body>
@@ -54,6 +60,7 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
   <div class="bar-wrap"><div class="bar-label">Kinh Nghiệm</div><div class="bar"><div class="bar-fill" id="expFill"></div><div class="bar-text" id="expText"></div></div></div>
   <div style="font-size:10px;margin-top:2px;opacity:.85" id="levelText">Cảnh giới: Luyện Khí kỳ 1</div>
 </div>
+<div id="goldUI">Linh thạch: <span id="goldText">50</span></div>
 <div id="rightPanel">
   <div id="minimap"><canvas id="minimapCanvas" width="120" height="72"></canvas></div>
   <button class="btn" id="btnChar">Nhân Vật</button>
@@ -64,6 +71,8 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
 </div>
 <div id="skills"></div>
 <div id="joystickZone"><div id="joystickBase"><div id="joystickKnob"></div></div></div>
+<div id="jumpBtn">NHẢY</div>
+<div id="flyHint">Giữ ↑ analog 1s = Ngự Kiếm</div>
 <div id="questHint"></div>
 
 <div class="panel" id="charPanel"><span class="close" onclick="closePanels()">×</span><h3>Nhân Vật</h3><div id="charStats"></div><div style="margin-top:8px;font-size:11px;color:#999">Trang bị</div><div id="equipSlots"></div></div>
@@ -71,14 +80,14 @@ body{background:#07070f;overflow:hidden;font-family:'Segoe UI',system-ui,sans-se
 <div class="panel" id="skillPanel"><span class="close" onclick="closePanels()">×</span><h3>Kỹ Năng & Học Thuật</h3><div id="skillList"></div></div>
 <div class="panel" id="alchemyPanel"><span class="close" onclick="closePanels()">×</span><h3>Luyện Đan</h3><div id="alchemyInfo" style="font-size:11px;margin-bottom:6px;opacity:.75"></div><div id="recipeList"></div></div>
 <div class="panel" id="questPanel"><span class="close" onclick="closePanels()">×</span><h3>Bảng Nhiệm Vụ</h3><div id="questList"></div></div>
-<div id="dialogue"><div class="name" id="dlgName"></div><div id="dlgText"></div><div style="margin-top:7px;text-align:right"><button class="btn" onclick="closeDialogue()" style="font-size:10px">Đóng</button></div></div>
+<div class="panel" id="shopPanel"><span class="close" onclick="closePanels()">×</span><h3 id="shopTitle">Cửa Hàng</h3><div id="shopContent"></div></div>
+<div id="dialogue"><div class="name" id="dlgName"></div><div id="dlgText"></div><div id="dlgActions" style="margin-top:7px;text-align:right"></div></div>
 
 <script>
 const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
 const mmCanvas=document.getElementById('minimapCanvas'),mmCtx=mmCanvas.getContext('2d');
 let W,H;function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}window.addEventListener('resize',resize);resize();
 
-// ========== SKILLS / ITEMS / RECIPES ==========
 const allSkills=[
   {id:0,name:"Kiếm Khí",mp:8,cd:1.1,dmg:16,range:85,type:"melee",desc:"Chém khí kiếm"},
   {id:1,name:"Hỏa Cầu",mp:14,cd:2.2,dmg:28,range:200,type:"ranged",desc:"Cầu lửa"},
@@ -96,94 +105,149 @@ const recipes=[
   {id:"khang_the",name:"Kháng Thể Đan",herbs:[{id:"linh_thao",qty:2},{id:"hoa_hong",qty:1}],effect:{defBuff:6,dur:20},desc:"+6 DEF 20s"}
 ];
 const equipDb={
-  moc_kiem:{name:"Mộc Kiếm",type:"weapon",atk:7,def:0},
-  thiet_kiem:{name:"Thiết Kiếm",type:"weapon",atk:14,def:0},
-  huyen_kiem:{name:"Huyền Kiếm",type:"weapon",atk:22,def:2},
-  vai_ao:{name:"Vải Áo",type:"armor",atk:0,def:5},
-  da_giap:{name:"Da Giáp",type:"armor",atk:0,def:11},
-  linh_giap:{name:"Linh Giáp",type:"armor",atk:2,def:18},
-  ngoc_boi:{name:"Ngọc Bội",type:"accessory",atk:3,def:2,hp:15},
-  huyet_giac:{name:"Huyết Giác",type:"accessory",atk:6,def:0,mp:10}
+  moc_kiem:{name:"Mộc Kiếm",type:"weapon",atk:7,def:0,price:20},
+  thiet_kiem:{name:"Thiết Kiếm",type:"weapon",atk:14,def:0,price:60},
+  huyen_kiem:{name:"Huyền Kiếm",type:"weapon",atk:22,def:2,price:150},
+  vai_ao:{name:"Vải Áo",type:"armor",atk:0,def:5,price:25},
+  da_giap:{name:"Da Giáp",type:"armor",atk:0,def:11,price:70},
+  linh_giap:{name:"Linh Giáp",type:"armor",atk:2,def:18,price:160},
+  ngoc_boi:{name:"Ngọc Bội",type:"accessory",atk:3,def:2,hp:15,price:80},
+  huyet_giac:{name:"Huyết Giác",type:"accessory",atk:6,def:0,mp:10,price:120}
 };
+const cookRecipes=[
+  {id:"canh_linh",name:"Canh Linh Thảo",cost:[{id:"linh_thao",qty:1}],heal:25,mana:15,desc:"Hồi 25 HP + 15 MP"},
+  {id:"thit_nuong",name:"Thịt Nướng Yêu",cost:[{id:"huyet_tinh",qty:1}],heal:40,mana:0,desc:"Hồi 40 HP"},
+  {id:"tra_linh",name:"Trà Linh Hoa",cost:[{id:"thanh_hoa",qty:1},{id:"linh_thao",qty:1}],heal:10,mana:40,desc:"Hồi 10 HP + 40 MP"}
+];
 
-// ========== MAPS ==========
 const maps=[
-  {id:0,name:"Làng Thanh Vân",safe:true,width:2200,biome:"village",
-   platforms:[{x:0,y:520,w:2200,h:200},{x:300,y:420,w:160,h:16},{x:580,y:360,w:140,h:16},{x:950,y:400,w:170,h:16},{x:1350,y:370,w:140,h:16}],
-   portals:[{x:1950,y:440,w:50,h:75,toMap:1,toX:80,label:"Rừng Ngoại"},{x:120,y:440,w:50,h:75,toMap:3,toX:100,label:"Phó Bản"}],
-   npcs:[{x:420,y:470,name:"Lão Thôn Trưởng",type:"quest"},{x:750,y:470,name:"Dược Sư",type:"alchemy"},{x:1100,y:470,name:"Sư Phụ Huyền Cơ",type:"master"}],
+  {id:0,name:"Làng Thanh Vân",safe:true,width:2800,biome:"village",
+   platforms:[{x:0,y:520,w:2800,h:200},{x:300,y:420,w:160,h:16},{x:580,y:360,w:140,h:16},{x:950,y:400,w:170,h:16},{x:1350,y:370,w:140,h:16},{x:1800,y:400,w:150,h:16},{x:2200,y:380,w:130,h:16}],
+   portals:[{x:2550,y:440,w:50,h:75,toMap:1,toX:80,label:"Rừng Ngoại"},{x:120,y:440,w:50,h:75,toMap:3,toX:100,label:"Phó Bản"}],
+   npcs:[
+     {x:350,y:470,name:"Lão Thôn Trưởng",type:"quest"},
+     {x:550,y:470,name:"Kiếm Sư",type:"weapon"},
+     {x:750,y:470,name:"Giáp Sư",type:"armor"},
+     {x:950,y:470,name:"Dược Sư",type:"herb"},
+     {x:1150,y:470,name:"Cường Hóa Sư",type:"enhance"},
+     {x:1350,y:470,name:"Sư Phụ Võ",type:"master"},
+     {x:1550,y:470,name:"Đầu Bếp",type:"cook"},
+     {x:1750,y:470,name:"Luyện Đan Sư",type:"alchemy"}
+   ],
    monsters:[],
-   decor:[{type:"house",x:200,y:420},{type:"house",x:600,y:420},{type:"house",x:1000,y:420},{type:"tree",x:350,y:470},{type:"tree",x:850,y:470},{type:"tree",x:1300,y:470},{type:"well",x:500,y:490}]
+   decor:[{type:"house",x:200,y:420},{type:"house",x:480,y:420},{type:"house",x:900,y:420},{type:"house",x:1300,y:420},{type:"house",x:1700,y:420},{type:"tree",x:400,y:470},{type:"tree",x:800,y:470},{type:"tree",x:1200,y:470},{type:"tree",x:1600,y:470},{type:"well",x:650,y:490}]
   },
-  {id:1,name:"Rừng Ngoại Thành",safe:false,width:2600,biome:"forest",
-   platforms:[{x:0,y:520,w:2600,h:200},{x:220,y:430,w:120,h:14},{x:480,y:370,w:140,h:14},{x:780,y:400,w:110,h:14},{x:1050,y:340,w:150,h:14},{x:1400,y:380,w:120,h:14},{x:1750,y:350,w:140,h:14},{x:2100,y:410,w:130,h:14}],
-   portals:[{x:40,y:440,w:50,h:75,toMap:0,toX:1900,label:"Về Làng"},{x:2400,y:440,w:50,h:75,toMap:2,toX:80,label:"Núi Luyện"}],
-   npcs:[],monsters:[{x:380,y:480,type:0},{x:650,y:480,type:0},{x:950,y:480,type:1},{x:1250,y:480,type:0},{x:1550,y:480,type:1},{x:1850,y:480,type:0},{x:2150,y:480,type:1}],
-   decor:[{type:"tree",x:150,y:470},{type:"tree",x:400,y:470},{type:"tree",x:700,y:470},{type:"tree",x:1100,y:470},{type:"tree",x:1500,y:470},{type:"tree",x:1900,y:470},{type:"rock",x:900,y:500},{type:"rock",x:1700,y:500}]
+  {id:1,name:"Rừng Ngoại Thành",safe:false,width:3200,biome:"forest",
+   platforms:[{x:0,y:520,w:3200,h:200},{x:200,y:430,w:120,h:14},{x:450,y:370,w:140,h:14},{x:750,y:400,w:110,h:14},{x:1000,y:340,w:150,h:14},{x:1350,y:380,w:120,h:14},{x:1650,y:350,w:140,h:14},{x:2000,y:410,w:130,h:14},{x:2350,y:360,w:140,h:14},{x:2700,y:400,w:120,h:14}],
+   portals:[{x:40,y:440,w:50,h:75,toMap:0,toX:2500,label:"Về Làng"},{x:3000,y:440,w:50,h:75,toMap:2,toX:80,label:"Núi Luyện"}],
+   npcs:[],
+   // denser monster packs
+   monsters:[
+     {x:280,y:480,type:0},{x:340,y:480,type:0},{x:400,y:480,type:0},
+     {x:600,y:480,type:0},{x:660,y:480,type:1},{x:720,y:480,type:0},
+     {x:950,y:480,type:1},{x:1010,y:480,type:0},{x:1070,y:480,type:1},
+     {x:1300,y:480,type:0},{x:1360,y:480,type:1},{x:1420,y:480,type:0},{x:1480,y:480,type:1},
+     {x:1750,y:480,type:1},{x:1810,y:480,type:0},{x:1870,y:480,type:1},
+     {x:2100,y:480,type:0},{x:2160,y:480,type:1},{x:2220,y:480,type:0},{x:2280,y:480,type:1},
+     {x:2550,y:480,type:1},{x:2610,y:480,type:1},{x:2670,y:480,type:0},
+     {x:2900,y:480,type:1},{x:2960,y:480,type:0}
+   ],
+   decor:[{type:"tree",x:150,y:470},{type:"tree",x:380,y:470},{type:"tree",x:650,y:470},{type:"tree",x:950,y:470},{type:"tree",x:1250,y:470},{type:"tree",x:1550,y:470},{type:"tree",x:1850,y:470},{type:"tree",x:2150,y:470},{type:"tree",x:2450,y:470},{type:"tree",x:2750,y:470},{type:"rock",x:800,y:500},{type:"rock",x:1600,y:500},{type:"rock",x:2400,y:500}]
   },
-  {id:2,name:"Núi Luyện Khí",safe:false,width:2200,biome:"mountain",
-   platforms:[{x:0,y:520,w:2200,h:200},{x:180,y:440,w:100,h:14},{x:420,y:380,w:120,h:14},{x:700,y:320,w:140,h:14},{x:1050,y:360,w:110,h:14},{x:1350,y:300,w:150,h:14},{x:1700,y:350,w:130,h:14}],
-   portals:[{x:40,y:440,w:50,h:75,toMap:1,toX:2350,label:"Về Rừng"}],
-   npcs:[],monsters:[{x:320,y:480,type:1},{x:580,y:480,type:1},{x:900,y:480,type:2},{x:1200,y:480,type:1},{x:1500,y:480,type:2},{x:1850,y:480,type:1}],
-   decor:[{type:"rock",x:250,y:500},{type:"rock",x:600,y:500},{type:"rock",x:1100,y:500},{type:"pine",x:400,y:470},{type:"pine",x:900,y:470},{type:"pine",x:1400,y:470}]
+  {id:2,name:"Núi Luyện Khí",safe:false,width:2800,biome:"mountain",
+   platforms:[{x:0,y:520,w:2800,h:200},{x:180,y:440,w:100,h:14},{x:400,y:380,w:120,h:14},{x:680,y:320,w:140,h:14},{x:1000,y:360,w:110,h:14},{x:1300,y:300,w:150,h:14},{x:1650,y:350,w:130,h:14},{x:2000,y:390,w:120,h:14},{x:2350,y:340,w:140,h:14}],
+   portals:[{x:40,y:440,w:50,h:75,toMap:1,toX:2950,label:"Về Rừng"}],
+   npcs:[],
+   monsters:[
+     {x:250,y:480,type:1},{x:310,y:480,type:1},{x:370,y:480,type:0},
+     {x:550,y:480,type:1},{x:610,y:480,type:2},{x:670,y:480,type:1},
+     {x:900,y:480,type:2},{x:960,y:480,type:1},{x:1020,y:480,type:2},
+     {x:1250,y:480,type:1},{x:1310,y:480,type:2},{x:1370,y:480,type:1},{x:1430,y:480,type:2},
+     {x:1700,y:480,type:2},{x:1760,y:480,type:1},{x:1820,y:480,type:2},
+     {x:2100,y:480,type:1},{x:2160,y:480,type:2},{x:2220,y:480,type:1},
+     {x:2500,y:480,type:2},{x:2560,y:480,type:2}
+   ],
+   decor:[{type:"rock",x:200,y:500},{type:"rock",x:500,y:500},{type:"rock",x:900,y:500},{type:"rock",x:1400,y:500},{type:"rock",x:1900,y:500},{type:"pine",x:350,y:470},{type:"pine",x:750,y:470},{type:"pine",x:1200,y:470},{type:"pine",x:1700,y:470},{type:"pine",x:2200,y:470}]
   },
-  {id:3,name:"Phó Bản - Tầng 1",safe:false,width:1800,biome:"dungeon",dungeon:true,floor:1,
-   platforms:[{x:0,y:520,w:1800,h:200},{x:200,y:430,w:130,h:14},{x:450,y:360,w:150,h:14},{x:750,y:400,w:120,h:14},{x:1050,y:340,w:140,h:14},{x:1400,y:390,w:130,h:14}],
-   portals:[{x:40,y:440,w:50,h:75,toMap:0,toX:180,label:"Thoát"},{x:1600,y:440,w:50,h:75,toMap:4,toX:80,label:"Tầng 2"}],
-   npcs:[],monsters:[{x:300,y:480,type:1},{x:550,y:480,type:1},{x:850,y:480,type:2},{x:1150,y:480,type:1},{x:1450,y:480,type:2}],decor:[]
+  {id:3,name:"Phó Bản - Tầng 1",safe:false,width:2000,biome:"dungeon",dungeon:true,floor:1,
+   platforms:[{x:0,y:520,w:2000,h:200},{x:180,y:430,w:130,h:14},{x:420,y:360,w:150,h:14},{x:720,y:400,w:120,h:14},{x:1000,y:340,w:140,h:14},{x:1350,y:390,w:130,h:14},{x:1650,y:360,w:120,h:14}],
+   portals:[{x:40,y:440,w:50,h:75,toMap:0,toX:180,label:"Thoát"},{x:1800,y:440,w:50,h:75,toMap:4,toX:80,label:"Tầng 2"}],
+   npcs:[],
+   monsters:[
+     {x:250,y:480,type:1},{x:310,y:480,type:1},{x:370,y:480,type:0},
+     {x:550,y:480,type:1},{x:610,y:480,type:1},{x:670,y:480,type:2},
+     {x:900,y:480,type:2},{x:960,y:480,type:1},{x:1020,y:480,type:2},
+     {x:1250,y:480,type:1},{x:1310,y:480,type:2},{x:1370,y:480,type:1},
+     {x:1600,y:480,type:2},{x:1660,y:480,type:2}
+   ],decor:[]
   },
-  {id:4,name:"Phó Bản - Tầng 2",safe:false,width:1800,biome:"dungeon",dungeon:true,floor:2,
-   platforms:[{x:0,y:520,w:1800,h:200},{x:180,y:420,w:110,h:14},{x:400,y:350,w:130,h:14},{x:680,y:390,w:120,h:14},{x:980,y:320,w:140,h:14},{x:1300,y:370,w:130,h:14}],
-   portals:[{x:40,y:440,w:50,h:75,toMap:3,toX:1550,label:"Tầng 1"},{x:1600,y:440,w:50,h:75,toMap:5,toX:80,label:"Tầng 3"}],
-   npcs:[],monsters:[{x:280,y:480,type:2},{x:520,y:480,type:2},{x:800,y:480,type:2},{x:1100,y:480,type:2},{x:1400,y:480,type:2}],decor:[]
+  {id:4,name:"Phó Bản - Tầng 2",safe:false,width:2000,biome:"dungeon",dungeon:true,floor:2,
+   platforms:[{x:0,y:520,w:2000,h:200},{x:160,y:420,w:110,h:14},{x:380,y:350,w:130,h:14},{x:650,y:390,w:120,h:14},{x:950,y:320,w:140,h:14},{x:1250,y:370,w:130,h:14},{x:1550,y:340,w:120,h:14}],
+   portals:[{x:40,y:440,w:50,h:75,toMap:3,toX:1750,label:"Tầng 1"},{x:1800,y:440,w:50,h:75,toMap:5,toX:80,label:"Tầng 3"}],
+   npcs:[],
+   monsters:[
+     {x:220,y:480,type:2},{x:280,y:480,type:2},{x:340,y:480,type:1},
+     {x:520,y:480,type:2},{x:580,y:480,type:2},{x:640,y:480,type:2},
+     {x:850,y:480,type:2},{x:910,y:480,type:2},{x:970,y:480,type:1},
+     {x:1200,y:480,type:2},{x:1260,y:480,type:2},{x:1320,y:480,type:2},
+     {x:1550,y:480,type:2},{x:1610,y:480,type:2}
+   ],decor:[]
   },
-  {id:5,name:"Phó Bản - Tầng 3 (Boss)",safe:false,width:1600,biome:"dungeon",dungeon:true,floor:3,
-   platforms:[{x:0,y:520,w:1600,h:200},{x:300,y:400,w:180,h:14},{x:700,y:360,w:200,h:14},{x:1100,y:400,w:160,h:14}],
-   portals:[{x:40,y:440,w:50,h:75,toMap:4,toX:1550,label:"Tầng 2"}],
-   npcs:[],monsters:[{x:800,y:450,type:3}],decor:[]
+  {id:5,name:"Phó Bản - Tầng 3 (Boss)",safe:false,width:1800,biome:"dungeon",dungeon:true,floor:3,
+   platforms:[{x:0,y:520,w:1800,h:200},{x:280,y:400,w:180,h:14},{x:650,y:360,w:200,h:14},{x:1050,y:400,w:160,h:14},{x:1400,y:370,w:140,h:14}],
+   portals:[{x:40,y:440,w:50,h:75,toMap:4,toX:1750,label:"Tầng 2"}],
+   npcs:[],
+   monsters:[{x:900,y:450,type:3}],decor:[]
   }
 ];
 
 const monsterTypes=[
-  {name:"Yêu Thỏ",hp:45,atk:7,w:26,h:26,exp:14,drop:[{id:"huyet_tinh",chance:.4},{id:"linh_thao",chance:.25}]},
-  {name:"Sói Xám",hp:90,atk:13,w:34,h:30,exp:28,drop:[{id:"linh_thao",chance:.35},{id:"thanh_hoa",chance:.2},{id:"da_giap",chance:.08}]},
-  {name:"Hổ Yêu",hp:160,atk:22,w:42,h:36,exp:55,drop:[{id:"hoa_hong",chance:.3},{id:"thiet_kiem",chance:.1},{id:"ngoc_boi",chance:.06}]},
-  {name:"Yêu Vương",hp:600,atk:35,w:56,h:50,exp:200,drop:[{id:"huyen_kiem",chance:.4},{id:"linh_giap",chance:.35},{id:"huyet_giac",chance:.25}],boss:true}
+  {name:"Yêu Thỏ",hp:45,atk:7,w:26,h:26,exp:14,gold:3,drop:[{id:"huyet_tinh",chance:.35},{id:"linh_thao",chance:.2}]},
+  {name:"Sói Xám",hp:90,atk:13,w:34,h:30,exp:28,gold:6,drop:[{id:"linh_thao",chance:.3},{id:"thanh_hoa",chance:.18},{id:"da_giap",chance:.06}]},
+  {name:"Hổ Yêu",hp:160,atk:22,w:42,h:36,exp:55,gold:12,drop:[{id:"hoa_hong",chance:.25},{id:"thiet_kiem",chance:.08},{id:"ngoc_boi",chance:.05}]},
+  {name:"Yêu Vương",hp:650,atk:35,w:56,h:50,exp:220,gold:50,drop:[{id:"huyen_kiem",chance:.35},{id:"linh_giap",chance:.3},{id:"huyet_giac",chance:.2}],boss:true}
 ];
 
-// ========== QUESTS ==========
 const quests=[
-  {id:"q1",name:"Diệt Yêu Thỏ",desc:"Diệt 5 yêu thú ở Rừng Ngoại Thành",target:5,type:"kill",mapId:1,status:"active",progress:0,reward:"thiet_kiem"},
-  {id:"q2",name:"Thăm Sư Phụ",desc:"Gặp Sư Phụ Huyền Cơ ở làng để học đạo",target:1,type:"talk",npc:"Sư Phụ Huyền Cơ",status:"locked",progress:0},
+  {id:"q1",name:"Diệt Yêu Thỏ",desc:"Diệt 8 yêu thú ở Rừng Ngoại Thành",target:8,type:"kill",mapId:1,status:"active",progress:0,reward:"thiet_kiem"},
+  {id:"q2",name:"Thăm Sư Phụ",desc:"Gặp Sư Phụ Võ ở làng để học đạo",target:1,type:"talk",npc:"Sư Phụ Võ",status:"locked",progress:0},
   {id:"q3",name:"Chinh Phạt Phó Bản",desc:"Đánh bại Yêu Vương ở tầng 3 Phó Bản",target:1,type:"boss",mapId:5,status:"locked",progress:0,reward:"huyen_kiem"}
 ];
-let activeQuestId="q1";
-let pathTarget=null; // {x, mapId} for auto path hint
+let activeQuestId="q1",pathTarget=null;
 
-// ========== PLAYER ==========
 const player={
-  x:350,y:450,vx:0,vy:0,w:24,h:40,facing:1,onGround:false,
+  x:400,y:450,vx:0,vy:0,w:24,h:40,facing:1,onGround:false,
   hp:100,maxHp:100,mp:70,maxMp:70,exp:0,maxExp:100,level:1,realm:"Luyện Khí kỳ 1",
-  atk:12,def:4,
+  atk:12,def:4,gold:50,
   inv:[{id:"moc_kiem",name:"Mộc Kiếm",type:"weapon",atk:7,qty:1},{id:"huyet_tinh",name:"Huyết Tinh Thảo",type:"herb",qty:3},{id:"linh_thao",name:"Linh Thảo",type:"herb",qty:2},{id:"hoi_linh_dan",name:"Hồi Linh Đan",type:"consumable",qty:2,mana:35}],
   equip:{weapon:null,armor:null,accessory:null},
   learnedSkills:[0,1,2],skillCd:[0,0,0,0,0,0,0,0],
   anim:"idle",animFrame:0,animTimer:0,invuln:0,
-  buffs:{atk:0,def:0,speed:0,atkTimer:0,defTimer:0,speedTimer:0}
+  buffs:{atk:0,def:0,speed:0,atkTimer:0,defTimer:0,speedTimer:0},
+  flying:false,flyCharge:0,flyTime:0
 };
 let currentMap=0,cameraX=0,monsters=[],projectiles=[],particles=[],weatherParticles=[];
-let bagTab="all",timeOfDay=0.3; // 0-1 for sun position / lighting
+let bagTab="all",timeOfDay=0.3,currentShopType=null;
 
 // ========== INPUT ==========
-const input={left:false,right:false,jump:false,joyX:0};
+const input={left:false,right:false,jump:false,joyX:0,joyY:0};
 let joyActive=false,joyId=null;
 const joyBase=document.getElementById('joystickBase'),joyKnob=document.getElementById('joystickKnob'),joyZone=document.getElementById('joystickZone');
 function handleJoyStart(e){e.preventDefault();const t=e.changedTouches?e.changedTouches[0]:e;joyActive=true;joyId=t.identifier!==undefined?t.identifier:'mouse';moveJoy(t.clientX,t.clientY)}
 function handleJoyMove(e){if(!joyActive)return;e.preventDefault();const touches=e.changedTouches||[e];for(let t of touches){if(t.identifier===joyId||joyId==='mouse'){moveJoy(t.clientX,t.clientY);break}}}
-function handleJoyEnd(e){if(!joyActive)return;const touches=e.changedTouches||[e];for(let t of touches){if(t.identifier===joyId||joyId==='mouse'){joyActive=false;joyId=null;input.joyX=0;joyKnob.style.left='39px';joyKnob.style.top='39px';break}}}
-function moveJoy(cx,cy){const rect=joyBase.getBoundingClientRect();let dx=cx-(rect.left+rect.width/2),dy=cy-(rect.top+rect.height/2);const max=32,len=Math.sqrt(dx*dx+dy*dy);if(len>max){dx=dx/len*max;dy=dy/len*max}joyKnob.style.left=(39+dx)+'px';joyKnob.style.top=(39+dy)+'px';input.joyX=dx/max}
+function handleJoyEnd(e){if(!joyActive)return;const touches=e.changedTouches||[e];for(let t of touches){if(t.identifier===joyId||joyId==='mouse'){joyActive=false;joyId=null;input.joyX=0;input.joyY=0;player.flyCharge=0;joyKnob.style.left='39px';joyKnob.style.top='39px';break}}}
+function moveJoy(cx,cy){const rect=joyBase.getBoundingClientRect();let dx=cx-(rect.left+rect.width/2),dy=cy-(rect.top+rect.height/2);const max=32,len=Math.sqrt(dx*dx+dy*dy);if(len>max){dx=dx/len*max;dy=dy/len*max}joyKnob.style.left=(39+dx)+'px';joyKnob.style.top=(39+dy)+'px';input.joyX=dx/max;input.joyY=dy/max}
 joyZone.addEventListener('mousedown',handleJoyStart);window.addEventListener('mousemove',handleJoyMove);window.addEventListener('mouseup',handleJoyEnd);
 joyZone.addEventListener('touchstart',handleJoyStart,{passive:false});window.addEventListener('touchmove',handleJoyMove,{passive:false});window.addEventListener('touchend',handleJoyEnd);
+
+// Jump button
+const jumpBtn=document.getElementById('jumpBtn');
+jumpBtn.addEventListener('touchstart',e=>{e.preventDefault();input.jump=true});
+jumpBtn.addEventListener('touchend',e=>{e.preventDefault();input.jump=false});
+jumpBtn.addEventListener('mousedown',e=>{e.preventDefault();input.jump=true});
+jumpBtn.addEventListener('mouseup',e=>{e.preventDefault();input.jump=false});
+jumpBtn.addEventListener('mouseleave',()=>{input.jump=false});
+
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyA'||e.code==='ArrowLeft')input.left=true;
   if(e.code==='KeyD'||e.code==='ArrowRight')input.right=true;
@@ -203,7 +267,6 @@ document.getElementById('btnSkill').onclick=()=>{closePanels();openSkill()};
 document.getElementById('btnAlchemy').onclick=()=>{closePanels();openAlchemy()};
 document.getElementById('btnQuest').onclick=()=>{closePanels();openQuest()};
 
-// ========== SKILL BUTTONS ==========
 function buildSkillButtons(){
   const el=document.getElementById('skills');el.innerHTML='';
   player.learnedSkills.forEach(sid=>{
@@ -215,13 +278,12 @@ function buildSkillButtons(){
   });
 }
 
-// ========== GAME LOGIC ==========
 function loadMap(id,px){
   currentMap=id;const m=maps[id];
-  player.x=px!==undefined?px:100;player.y=450;player.vx=0;player.vy=0;
+  player.x=px!==undefined?px:100;player.y=450;player.vx=0;player.vy=0;player.flying=false;player.flyCharge=0;
   monsters=m.monsters.map(mo=>{
     const t=monsterTypes[mo.type];
-    return{x:mo.x,y:mo.y,facing:-1,hp:t.hp,maxHp:t.hp,type:mo.type,w:t.w,h:t.h,atk:t.atk,exp:t.exp,dead:false,hitTimer:0,boss:!!t.boss};
+    return{x:mo.x,y:mo.y,facing:-1,hp:t.hp,maxHp:t.hp,type:mo.type,w:t.w,h:t.h,atk:t.atk,exp:t.exp,gold:t.gold||0,dead:false,hitTimer:0,boss:!!t.boss};
   });
   projectiles=[];updateQuestHint();
 }
@@ -252,14 +314,13 @@ function useSkill(sid){
 function hurtMonster(m,dmg){
   m.hp-=dmg;m.hitTimer=.2;spawnHit(m.x+m.w/2,m.y+m.h/2);
   if(m.hp<=0){
-    m.dead=true;player.exp+=m.exp;
+    m.dead=true;player.exp+=m.exp;player.gold+=m.gold||0;
     const t=monsterTypes[m.type];
     if(t.drop)t.drop.forEach(d=>{if(Math.random()<d.chance)addItem(d.id)});
-    // quest progress
     const q=quests.find(x=>x.id===activeQuestId);
     if(q&&q.status==="active"&&q.type==="kill"&&currentMap===q.mapId){q.progress++;if(q.progress>=q.target){q.status="done";if(q.reward)addItem(q.reward);alert("Nhiệm vụ hoàn thành: "+q.name)}}
     if(q&&q.type==="boss"&&m.boss){q.progress=1;q.status="done";if(q.reward)addItem(q.reward);alert("Đã diệt Yêu Vương!")}
-    checkLevelUp();updateQuestHint();
+    checkLevelUp();updateQuestHint();updateHUD();
   }
 }
 function addItem(id){
@@ -274,47 +335,81 @@ function spawnHit(x,y){for(let i=0;i<5;i++)particles.push({x,y,vx:(Math.random()
 function update(dt){
   const map=getMap();
   timeOfDay=(timeOfDay+dt*.008)%1;
+
+  // ===== NGỰ KIẾM (fly) =====
+  if(input.joyY < -0.55 && !player.flying){
+    player.flyCharge += dt;
+    if(player.flyCharge >= 1.0 && player.mp >= 5){
+      player.flying = true;
+      player.flyTime = 4.0;
+      player.flyCharge = 0;
+      player.mp -= 5;
+      for(let i=0;i<10;i++)particles.push({x:player.x+12,y:player.y+30,vx:(Math.random()-.5)*3,vy:1+Math.random()*2,life:.6,type:"spark",color:"#8cf"});
+    }
+  } else if(input.joyY >= -0.4){
+    player.flyCharge = Math.max(0, player.flyCharge - dt*2);
+  }
+  if(player.flying){
+    player.flyTime -= dt;
+    if(player.flyTime <= 0 || player.mp < 1){player.flying=false}
+    else player.mp -= dt * 3; // drain mp while flying
+  }
+
   let move=input.joyX;if(input.left)move=-1;if(input.right)move=1;
-  const spd=2.9*(player.buffs.speed>0?player.buffs.speed:1);
+  const spd=(player.flying?5.5:2.9)*(player.buffs.speed>0?player.buffs.speed:1);
   player.vx=move*spd;
-  if(Math.abs(move)>.12){player.facing=move>0?1:-1;if(player.anim!=="attack")player.anim="run"}
-  else if(player.anim!=="attack")player.anim="idle";
-  if(input.jump&&player.onGround){player.vy=-9.0;player.onGround=false;player.anim="jump"}
-  player.vy+=.4;player.x+=player.vx;player.y+=player.vy;
+  if(Math.abs(move)>.12){player.facing=move>0?1:-1;if(player.anim!=="attack"&&!player.flying)player.anim="run"}
+  else if(player.anim!=="attack"&&!player.flying)player.anim="idle";
+
+  if(player.flying){
+    // vertical control while flying
+    player.vy = input.joyY * 4.5;
+    if(input.jump) player.vy = -5;
+    player.anim = "fly";
+  } else {
+    if(input.jump && player.onGround){player.vy=-9.2;player.onGround=false;player.anim="jump"}
+    player.vy += .42;
+  }
+
+  player.x+=player.vx;player.y+=player.vy;
   player.onGround=false;
-  for(const p of map.platforms){if(player.x+player.w>p.x&&player.x<p.x+p.w){if(player.vy>=0&&player.y+player.h>=p.y&&player.y+player.h<=p.y+16+player.vy){player.y=p.y-player.h;player.vy=0;player.onGround=true}}}
+  if(!player.flying){
+    for(const p of map.platforms){if(player.x+player.w>p.x&&player.x<p.x+p.w){if(player.vy>=0&&player.y+player.h>=p.y&&player.y+player.h<=p.y+16+player.vy){player.y=p.y-player.h;player.vy=0;player.onGround=true}}}
+  } else {
+    // soft floor while flying
+    for(const p of map.platforms){if(player.x+player.w>p.x&&player.x<p.x+p.w&&player.y+player.h>p.y&&player.y+player.h<p.y+20){player.y=p.y-player.h;player.vy=Math.min(0,player.vy)}}
+  }
   if(player.x<0)player.x=0;if(player.x>map.width-player.w)player.x=map.width-player.w;
-  if(player.y>620){player.y=450;player.vy=0;player.hp-=10;updateHUD()}
+  if(player.y>620){player.y=450;player.vy=0;player.flying=false;player.hp-=10;updateHUD()}
+  if(player.y<40)player.y=40;
+
   for(const portal of map.portals){if(player.x+player.w>portal.x&&player.x<portal.x+portal.w&&player.y+player.h>portal.y&&player.y<portal.y+portal.h){loadMap(portal.toMap,portal.toX);return}}
 
   monsters.forEach(m=>{
     if(m.dead)return;m.hitTimer-=dt;
-    const dx=player.x-m.x,aggro=m.boss?380:240;
-    if(Math.abs(dx)<aggro){m.facing=dx>0?1:-1;m.x+=m.facing*(m.boss?1.3:1.0);
-      if(Math.abs(dx)<(m.boss?38:26)&&Math.abs(player.y-m.y)<32&&player.invuln<=0){player.hp-=Math.max(1,m.atk-player.def-(player.buffs.def||0));player.invuln=.65;player.vx=-m.facing*4.5;updateHUD();if(player.hp<=0){player.hp=player.maxHp;loadMap(0,350)}}}
+    const dx=player.x-m.x,aggro=m.boss?380:220;
+    if(Math.abs(dx)<aggro){m.facing=dx>0?1:-1;m.x+=m.facing*(m.boss?1.25:0.95);
+      if(Math.abs(dx)<(m.boss?38:26)&&Math.abs(player.y-m.y)<32&&player.invuln<=0){player.hp-=Math.max(1,m.atk-player.def-(player.buffs.def||0));player.invuln=.65;player.vx=-m.facing*4;updateHUD();if(player.hp<=0){player.hp=player.maxHp;player.flying=false;loadMap(0,400)}}}
     for(const p of map.platforms){if(m.x+m.w>p.x&&m.x<p.x+p.w&&m.y+m.h>=p.y-2&&m.y+m.h<=p.y+20)m.y=p.y-m.h}
   });
 
   for(let i=projectiles.length-1;i>=0;i--){const pr=projectiles[i];pr.x+=pr.vx;pr.life-=dt;let hit=false;monsters.forEach(m=>{if(!m.dead&&pr.x>m.x&&pr.x<m.x+m.w&&pr.y>m.y&&pr.y<m.y+m.h){hurtMonster(m,pr.dmg);if(!pr.pierce)hit=true}});if(pr.life<=0||hit)projectiles.splice(i,1)}
   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx||0;p.y+=p.vy||0;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
 
-  // weather
-  if(map.biome==="forest"||map.biome==="mountain"){
-    if(Math.random()<.3)weatherParticles.push({x:cameraX+Math.random()*W,y:-10,vy:1.5+Math.random()*2,vx:(Math.random()-.5)*.5,life:4,type:"leaf"});
-  }
+  if(map.biome==="forest"||map.biome==="mountain"){if(Math.random()<.25)weatherParticles.push({x:cameraX+Math.random()*W,y:-10,vy:1.5+Math.random()*2,vx:(Math.random()-.5)*.5,life:4,type:"leaf"})}
   for(let i=weatherParticles.length-1;i>=0;i--){const p=weatherParticles[i];p.y+=p.vy;p.x+=p.vx;p.life-=dt;if(p.life<=0||p.y>H)weatherParticles.splice(i,1)}
 
   player.invuln-=dt;
-  if(player.anim==="attack"){player.animTimer-=dt;if(player.animTimer<=0)player.anim="idle"}
+  if(player.anim==="attack"){player.animTimer-=dt;if(player.animTimer<=0)player.anim=player.flying?"fly":"idle"}
   if(player.anim==="jump"&&player.onGround)player.anim="idle";
-  player.animFrame+=dt*(player.anim==="run"?12:5);
+  player.animFrame+=dt*(player.anim==="run"||player.anim==="fly"?12:5);
   for(let i=0;i<8;i++)if(player.skillCd[i]>0)player.skillCd[i]-=dt;
   if(player.buffs.atkTimer>0){player.buffs.atkTimer-=dt;if(player.buffs.atkTimer<=0)player.buffs.atk=0}
   if(player.buffs.defTimer>0){player.buffs.defTimer-=dt;if(player.buffs.defTimer<=0)player.buffs.def=0}
   if(player.buffs.speedTimer>0){player.buffs.speedTimer-=dt;if(player.buffs.speedTimer<=0)player.buffs.speed=0}
 
   cameraX=player.x-W*.37;if(cameraX<0)cameraX=0;if(cameraX>map.width-W)cameraX=Math.max(0,map.width-W);
-  player.mp=Math.min(player.maxMp,player.mp+dt*2.0);
+  if(!player.flying)player.mp=Math.min(player.maxMp,player.mp+dt*2.0);
   updateSkillUI();
 }
 
@@ -326,378 +421,177 @@ function updateHUD(){
   document.getElementById('mpText').textContent=Math.ceil(player.mp)+'/'+player.maxMp;
   document.getElementById('expText').textContent=player.exp+'/'+player.maxExp;
   document.getElementById('levelText').textContent='Cảnh giới: '+player.realm;
+  document.getElementById('goldText').textContent=player.gold;
 }
 function updateSkillUI(){document.querySelectorAll('.skill-btn').forEach(btn=>{const sid=+btn.dataset.skill,cd=btn.querySelector('.cd');if(player.skillCd[sid]>0){cd.style.display='flex';cd.textContent=player.skillCd[sid].toFixed(1)}else cd.style.display='none'})}
-
 function updateQuestHint(){
-  const q=quests.find(x=>x.id===activeQuestId);
-  const el=document.getElementById('questHint');
+  const q=quests.find(x=>x.id===activeQuestId);const el=document.getElementById('questHint');
   if(!q||q.status!=="active"){el.style.display='none';pathTarget=null;return}
   el.style.display='block';
-  if(q.type==="kill"){el.textContent=`Nhiệm vụ: ${q.name} (${q.progress}/${q.target}) → Đi Rừng Ngoại`;pathTarget={mapId:1,x:800}}
-  else if(q.type==="talk"){el.textContent=`Nhiệm vụ: ${q.name} → Gặp ${q.npc}`;pathTarget={mapId:0,x:1100}}
-  else if(q.type==="boss"){el.textContent=`Nhiệm vụ: ${q.name} → Phó Bản Tầng 3`;pathTarget={mapId:5,x:800}}
+  if(q.type==="kill"){el.textContent=`NV: ${q.name} (${q.progress}/${q.target}) → Rừng Ngoại`;pathTarget={mapId:1,x:1000}}
+  else if(q.type==="talk"){el.textContent=`NV: ${q.name} → Gặp ${q.npc}`;pathTarget={mapId:0,x:1350}}
+  else if(q.type==="boss"){el.textContent=`NV: ${q.name} → Phó Bản Tầng 3`;pathTarget={mapId:5,x:900}}
 }
 
-// ========== DRAW SPRITES ==========
-function drawGrassTile(x,y,w){
-  ctx.fillStyle="#3a6a3a";ctx.fillRect(x,y,w,8);
-  ctx.fillStyle="#2a5a2a";
-  for(let i=0;i<w;i+=6){ctx.fillRect(x+i,y,3,5);ctx.fillRect(x+i+2,y+3,2,4)}
-}
-function drawTree(x,y){
-  // trunk
-  ctx.fillStyle="#5a3a1a";ctx.fillRect(x+10,y-30,8,35);
-  // leaves layers
-  ctx.fillStyle="#2a6a2a";ctx.beginPath();ctx.arc(x+14,y-40,22,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#3a8a3a";ctx.beginPath();ctx.arc(x+8,y-50,16,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.arc(x+20,y-48,15,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#4aaa4a";ctx.beginPath();ctx.arc(x+14,y-58,12,0,Math.PI*2);ctx.fill();
-}
-function drawPine(x,y){
-  ctx.fillStyle="#4a2a0a";ctx.fillRect(x+12,y-20,6,28);
-  ctx.fillStyle="#1a4a2a";
-  for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+15,y-25-i*14);ctx.lineTo(x+15-18+i*2,y-10-i*12);ctx.lineTo(x+15+18-i*2,y-10-i*12);ctx.fill()}
-}
-function drawHouse(x,y){
-  // body
-  ctx.fillStyle="#8a6a4a";ctx.fillRect(x,y-40,70,45);
-  // roof
-  ctx.fillStyle="#a33";ctx.beginPath();ctx.moveTo(x-8,y-40);ctx.lineTo(x+35,y-70);ctx.lineTo(x+78,y-40);ctx.fill();
-  // door
-  ctx.fillStyle="#4a2a1a";ctx.fillRect(x+25,y-25,18,30);
-  // window
-  ctx.fillStyle="#8cf";ctx.fillRect(x+8,y-32,14,12);ctx.fillRect(x+48,y-32,14,12);
-}
-function drawWell(x,y){
-  ctx.fillStyle="#666";ctx.fillRect(x,y-15,28,20);
-  ctx.fillStyle="#444";ctx.fillRect(x+4,y-12,20,10);
-  ctx.fillStyle="#5a3a1a";ctx.fillRect(x+11,y-28,5,15);
-}
-function drawRock(x,y){
-  ctx.fillStyle="#666";ctx.beginPath();ctx.ellipse(x+15,y,18,10,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#888";ctx.beginPath();ctx.ellipse(x+12,y-4,10,7,0,0,Math.PI*2);ctx.fill();
-}
-
-function drawDecor(map){
-  if(!map.decor)return;
-  map.decor.forEach(d=>{
-    const sx=d.x-cameraX;
-    if(sx<-80||sx>W+80)return;
-    if(d.type==="tree")drawTree(sx,d.y);
-    else if(d.type==="pine")drawPine(sx,d.y);
-    else if(d.type==="house")drawHouse(sx,d.y);
-    else if(d.type==="well")drawWell(sx,d.y);
-    else if(d.type==="rock")drawRock(sx,d.y);
-  });
-}
+// ========== DRAW (same improved sprites as v3) ==========
+function drawGrassTile(x,y,w){ctx.fillStyle="#3a6a3a";ctx.fillRect(x,y,w,8);ctx.fillStyle="#2a5a2a";for(let i=0;i<w;i+=6){ctx.fillRect(x+i,y,3,5);ctx.fillRect(x+i+2,y+3,2,4)}}
+function drawTree(x,y){ctx.fillStyle="#5a3a1a";ctx.fillRect(x+10,y-30,8,35);ctx.fillStyle="#2a6a2a";ctx.beginPath();ctx.arc(x+14,y-40,22,0,Math.PI*2);ctx.fill();ctx.fillStyle="#3a8a3a";ctx.beginPath();ctx.arc(x+8,y-50,16,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+20,y-48,15,0,Math.PI*2);ctx.fill();ctx.fillStyle="#4aaa4a";ctx.beginPath();ctx.arc(x+14,y-58,12,0,Math.PI*2);ctx.fill()}
+function drawPine(x,y){ctx.fillStyle="#4a2a0a";ctx.fillRect(x+12,y-20,6,28);ctx.fillStyle="#1a4a2a";for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+15,y-25-i*14);ctx.lineTo(x+15-18+i*2,y-10-i*12);ctx.lineTo(x+15+18-i*2,y-10-i*12);ctx.fill()}}
+function drawHouse(x,y){ctx.fillStyle="#8a6a4a";ctx.fillRect(x,y-40,70,45);ctx.fillStyle="#a33";ctx.beginPath();ctx.moveTo(x-8,y-40);ctx.lineTo(x+35,y-70);ctx.lineTo(x+78,y-40);ctx.fill();ctx.fillStyle="#4a2a1a";ctx.fillRect(x+25,y-25,18,30);ctx.fillStyle="#8cf";ctx.fillRect(x+8,y-32,14,12);ctx.fillRect(x+48,y-32,14,12)}
+function drawWell(x,y){ctx.fillStyle="#666";ctx.fillRect(x,y-15,28,20);ctx.fillStyle="#444";ctx.fillRect(x+4,y-12,20,10);ctx.fillStyle="#5a3a1a";ctx.fillRect(x+11,y-28,5,15)}
+function drawRock(x,y){ctx.fillStyle="#666";ctx.beginPath();ctx.ellipse(x+15,y,18,10,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#888";ctx.beginPath();ctx.ellipse(x+12,y-4,10,7,0,0,Math.PI*2);ctx.fill()}
+function drawDecor(map){if(!map.decor)return;map.decor.forEach(d=>{const sx=d.x-cameraX;if(sx<-80||sx>W+80)return;if(d.type==="tree")drawTree(sx,d.y);else if(d.type==="pine")drawPine(sx,d.y);else if(d.type==="house")drawHouse(sx,d.y);else if(d.type==="well")drawWell(sx,d.y);else if(d.type==="rock")drawRock(sx,d.y)})}
 
 function drawBackground(map){
-  // sky by biome + time
   let c1,c2,c3;
   if(map.biome==="dungeon"){c1="#0a0a18";c2="#12122a";c3="#1a1a30"}
   else if(map.biome==="mountain"){c1="#1a2a40";c2="#2a3a50";c3="#3a4a50"}
   else if(map.biome==="forest"){c1="#152a35";c2="#1e3a40";c3="#2a4a3a"}
-  else{c1="#1a3a55";c2="#2a5a6a";c3="#3a6a5a"} // village
-
-  const grd=ctx.createLinearGradient(0,0,0,H);
-  grd.addColorStop(0,c1);grd.addColorStop(.5,c2);grd.addColorStop(1,c3);
-  ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
-
+  else{c1="#1a3a55";c2="#2a5a6a";c3="#3a6a5a"}
+  const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,c1);grd.addColorStop(.5,c2);grd.addColorStop(1,c3);ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
   if(map.biome!=="dungeon"){
-    // sun
-    const sx=W*(.65+Math.sin(timeOfDay*Math.PI*2)*.15)-cameraX*.03;
-    const sy=70+Math.cos(timeOfDay*Math.PI*2)*25;
+    const sx=W*(.65+Math.sin(timeOfDay*Math.PI*2)*.15)-cameraX*.03,sy=70+Math.cos(timeOfDay*Math.PI*2)*25;
     ctx.fillStyle="#ffd060";ctx.beginPath();ctx.arc(sx,sy,34,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="rgba(255,210,80,.18)";ctx.beginPath();ctx.arc(sx,sy,55,0,Math.PI*2);ctx.fill();
-
-    // far mountains layer 1
-    ctx.fillStyle=map.biome==="mountain"?"#2a3a4a":"#1e3040";
-    const by=H*.5;
-    for(let i=-1;i<10;i++){
-      const mx=i*280-(cameraX*.1)%280;
-      ctx.beginPath();ctx.moveTo(mx,by+100);ctx.lineTo(mx+80,by-45);ctx.lineTo(mx+160,by+25);ctx.lineTo(mx+240,by-35);ctx.lineTo(mx+320,by+100);ctx.fill();
-    }
-    // mid hills layer 2
+    ctx.fillStyle=map.biome==="mountain"?"#2a3a4a":"#1e3040";const by=H*.5;
+    for(let i=-1;i<10;i++){const mx=i*280-(cameraX*.1)%280;ctx.beginPath();ctx.moveTo(mx,by+100);ctx.lineTo(mx+80,by-45);ctx.lineTo(mx+160,by+25);ctx.lineTo(mx+240,by-35);ctx.lineTo(mx+320,by+100);ctx.fill()}
     ctx.fillStyle=map.biome==="forest"?"#1a4a2a":"#2a4a3a";
-    for(let i=-1;i<12;i++){
-      const hx=i*220-(cameraX*.28)%220;
-      ctx.beginPath();ctx.moveTo(hx,H);ctx.quadraticCurveTo(hx+60,H-100,hx+130,H);ctx.quadraticCurveTo(hx+180,H-55,hx+250,H);ctx.fill();
-    }
-    // river (village / forest)
-    if(map.biome==="village"||map.biome==="forest"){
-      ctx.fillStyle="rgba(40,100,140,.45)";
-      ctx.fillRect(0,H-55,W,25);
-      ctx.fillStyle="rgba(60,140,180,.3)";
-      for(let i=0;i<8;i++){const rx=((i*90+50)-cameraX*.5)%(W+60)-20;ctx.fillRect(rx,H-50,40,6)}
-    }
-    // flowers
-    if(map.biome==="village"||map.biome==="forest"){
-      ctx.fillStyle="#c33";
-      for(let i=0;i<28;i++){const fx=((i*91+30)-cameraX*.35)%(W+70)-15;const fy=H-60-(i%5)*9;ctx.beginPath();ctx.arc(fx,fy,2+(i%2),0,Math.PI*2);ctx.fill()}
-    }
-  }else{
-    // dungeon ambient
-    ctx.fillStyle="rgba(30,20,50,.3)";ctx.fillRect(0,0,W,H);
-    for(let i=0;i<6;i++){ctx.fillStyle=`rgba(80,40,120,${.05+Math.random()*.05})`;ctx.beginPath();ctx.arc((i*200-cameraX*.2)%W,100+i*40,40,0,Math.PI*2);ctx.fill()}
-  }
+    for(let i=-1;i<12;i++){const hx=i*220-(cameraX*.28)%220;ctx.beginPath();ctx.moveTo(hx,H);ctx.quadraticCurveTo(hx+60,H-100,hx+130,H);ctx.quadraticCurveTo(hx+180,H-55,hx+250,H);ctx.fill()}
+    if(map.biome==="village"||map.biome==="forest"){ctx.fillStyle="rgba(40,100,140,.45)";ctx.fillRect(0,H-55,W,25);ctx.fillStyle="rgba(60,140,180,.3)";for(let i=0;i<8;i++){const rx=((i*90+50)-cameraX*.5)%(W+60)-20;ctx.fillRect(rx,H-50,40,6)}
+    ctx.fillStyle="#c33";for(let i=0;i<28;i++){const fx=((i*91+30)-cameraX*.35)%(W+70)-15;const fy=H-60-(i%5)*9;ctx.beginPath();ctx.arc(fx,fy,2+(i%2),0,Math.PI*2);ctx.fill()}}
+  }else{ctx.fillStyle="rgba(30,20,50,.3)";ctx.fillRect(0,0,W,H)}
 }
 
 function drawPixelPlayer(x,y,facing,anim,frame){
   ctx.save();ctx.translate(x+12,y);if(facing<0)ctx.scale(-1,1);
   const leg=anim==="run"?Math.sin(frame)*5:0;
   const armSwing=anim==="run"?Math.sin(frame)*5:0;
-  // shadow
   ctx.fillStyle="rgba(0,0,0,.22)";ctx.beginPath();ctx.ellipse(0,40,11,3,0,0,Math.PI*2);ctx.fill();
-  // legs + boots
+  // sword under feet when flying
+  if(anim==="fly"||player.flying){
+    ctx.fillStyle="#bcd";ctx.fillRect(-18,38,36,5);ctx.fillStyle="#8af";ctx.fillRect(-20,37,4,7);ctx.fillRect(16,37,4,7);
+    // glow
+    ctx.fillStyle="rgba(100,180,255,.25)";ctx.beginPath();ctx.ellipse(0,42,22,6,0,0,Math.PI*2);ctx.fill();
+  }
   ctx.fillStyle="#2a3545";ctx.fillRect(-6,28,5,12+leg);ctx.fillRect(1,28,5,12-leg);
   ctx.fillStyle="#111";ctx.fillRect(-7,38+leg,6,3);ctx.fillRect(1,38-leg,6,3);
-  // robe body
   ctx.fillStyle="#3a6a8a";ctx.fillRect(-8,12,16,18);
   ctx.fillStyle="#2a4a6a";ctx.fillRect(-5,14,10,12);
-  ctx.fillStyle="#c84";ctx.fillRect(-8,26,16,3); // belt
-  // head
+  ctx.fillStyle="#c84";ctx.fillRect(-8,26,16,3);
   ctx.fillStyle="#f0c8a0";ctx.fillRect(-5,1,10,12);
-  ctx.fillStyle="#1a2a3a";ctx.fillRect(-6,-2,12,6);ctx.fillRect(-7,1,3,7);ctx.fillRect(4,1,3,7); // hair
-  ctx.fillStyle="#111";ctx.fillRect(1,4,3,2); // eye
+  ctx.fillStyle="#1a2a3a";ctx.fillRect(-6,-2,12,6);ctx.fillRect(-7,1,3,7);ctx.fillRect(4,1,3,7);
+  ctx.fillStyle="#111";ctx.fillRect(1,4,3,2);
   ctx.fillStyle="#c86";ctx.fillRect(1,8,3,1);
-  // arms + weapon
   ctx.fillStyle="#f0c8a0";
-  if(anim==="attack"){
-    ctx.fillRect(6,13,11,4);
-    // sword sprite
-    ctx.fillStyle="#cde";ctx.fillRect(15,10,20,5);
-    ctx.fillStyle="#888";ctx.fillRect(14,9,3,7);
-    ctx.fillStyle="#a80";ctx.fillRect(32,11,4,3); // tip glow
-  }else if(anim==="jump"){
-    ctx.fillRect(5,10,4,9);ctx.fillRect(-9,14,4,8);
-  }else{
-    ctx.fillRect(5,13,4,11+armSwing*.2);ctx.fillRect(-9,13,4,11-armSwing*.2);
-  }
-  // buff aura
-  if(player.buffs.def>0||player.buffs.atk>0||player.buffs.speed>0){
-    ctx.strokeStyle=player.buffs.atk>0?"rgba(255,140,40,.35)":player.buffs.speed>0?"rgba(100,220,255,.35)":"rgba(80,140,255,.35)";
+  if(anim==="attack"){ctx.fillRect(6,13,11,4);ctx.fillStyle="#cde";ctx.fillRect(15,10,20,5);ctx.fillStyle="#888";ctx.fillRect(14,9,3,7);ctx.fillStyle="#a80";ctx.fillRect(32,11,4,3)}
+  else if(anim==="jump"||anim==="fly"){ctx.fillRect(5,10,4,9);ctx.fillRect(-9,14,4,8)}
+  else{ctx.fillRect(5,13,4,11+armSwing*.2);ctx.fillRect(-9,13,4,11-armSwing*.2)}
+  if(player.buffs.def>0||player.buffs.atk>0||player.buffs.speed>0||player.flying){
+    ctx.strokeStyle=player.flying?"rgba(100,180,255,.5)":player.buffs.atk>0?"rgba(255,140,40,.35)":"rgba(80,140,255,.35)";
     ctx.lineWidth=2;ctx.strokeRect(-11,-3,22,46);
+  }
+  // fly charge indicator
+  if(player.flyCharge>0&&!player.flying){
+    ctx.fillStyle="rgba(100,180,255,.6)";ctx.fillRect(-10,-12,20*(player.flyCharge/1),3);
   }
   ctx.restore();
 }
 
 function drawPixelMonster(m){
-  if(m.dead)return;
-  const t=monsterTypes[m.type];
+  if(m.dead)return;const t=monsterTypes[m.type];
   ctx.save();ctx.translate(m.x+m.w/2,m.y);if(m.facing<0)ctx.scale(-1,1);
   if(m.hitTimer>0)ctx.globalAlpha=.5;
   ctx.fillStyle="rgba(0,0,0,.18)";ctx.beginPath();ctx.ellipse(0,m.h+1,m.w/2,2.5,0,0,Math.PI*2);ctx.fill();
-
-  if(m.boss){
-    ctx.fillStyle="#4a1515";ctx.fillRect(-m.w/2,10,m.w,m.h-10);
-    ctx.fillStyle="#c22";ctx.fillRect(-m.w/2+5,0,m.w-10,14);
-    ctx.fillStyle="#1a0a0a";ctx.fillRect(-20,-14,7,18);ctx.fillRect(13,-14,7,18);
-    ctx.fillStyle="#f00";ctx.fillRect(-11,4,9,5);ctx.fillRect(2,4,9,5);
-    ctx.fillStyle="#200";ctx.fillRect(-9,13,18,7);
-  }else if(m.type===0){ // rabbit
-    ctx.fillStyle="#c84";ctx.fillRect(-m.w/2,7,m.w,m.h-7);
-    ctx.fillStyle="#e8b";ctx.fillRect(-5,0,10,9);
-    ctx.fillStyle="#c84";ctx.fillRect(-7,-13,5,15);ctx.fillRect(2,-13,5,15);
-    ctx.fillStyle="#e44";ctx.fillRect(-2,3,2,2);ctx.fillRect(2,3,2,2);
-  }else if(m.type===1){ // wolf
-    ctx.fillStyle="#777";ctx.fillRect(-m.w/2,9,m.w,m.h-9);
-    ctx.fillStyle="#555";ctx.fillRect(-m.w/2+2,0,m.w-4,12);
-    ctx.fillStyle="#f33";ctx.fillRect(-7,4,5,3);ctx.fillRect(2,4,5,3);
-    ctx.fillStyle="#666";ctx.fillRect(-m.w/2-10,18,12,5);
-  }else{ // tiger
-    ctx.fillStyle="#b75";ctx.fillRect(-m.w/2,7,m.w,m.h-7);
-    ctx.fillStyle="#c84";ctx.fillRect(-m.w/2+3,0,m.w-6,11);
-    ctx.fillStyle="#222";for(let i=0;i<4;i++)ctx.fillRect(-m.w/2+7+i*7,11,3,m.h-18);
-    ctx.fillStyle="#f00";ctx.fillRect(-9,3,6,3);ctx.fillRect(3,3,6,3);
-  }
+  if(m.boss){ctx.fillStyle="#4a1515";ctx.fillRect(-m.w/2,10,m.w,m.h-10);ctx.fillStyle="#c22";ctx.fillRect(-m.w/2+5,0,m.w-10,14);ctx.fillStyle="#1a0a0a";ctx.fillRect(-20,-14,7,18);ctx.fillRect(13,-14,7,18);ctx.fillStyle="#f00";ctx.fillRect(-11,4,9,5);ctx.fillRect(2,4,9,5);ctx.fillStyle="#200";ctx.fillRect(-9,13,18,7)}
+  else if(m.type===0){ctx.fillStyle="#c84";ctx.fillRect(-m.w/2,7,m.w,m.h-7);ctx.fillStyle="#e8b";ctx.fillRect(-5,0,10,9);ctx.fillStyle="#c84";ctx.fillRect(-7,-13,5,15);ctx.fillRect(2,-13,5,15);ctx.fillStyle="#e44";ctx.fillRect(-2,3,2,2);ctx.fillRect(2,3,2,2)}
+  else if(m.type===1){ctx.fillStyle="#777";ctx.fillRect(-m.w/2,9,m.w,m.h-9);ctx.fillStyle="#555";ctx.fillRect(-m.w/2+2,0,m.w-4,12);ctx.fillStyle="#f33";ctx.fillRect(-7,4,5,3);ctx.fillRect(2,4,5,3);ctx.fillStyle="#666";ctx.fillRect(-m.w/2-10,18,12,5)}
+  else{ctx.fillStyle="#b75";ctx.fillRect(-m.w/2,7,m.w,m.h-7);ctx.fillStyle="#c84";ctx.fillRect(-m.w/2+3,0,m.w-6,11);ctx.fillStyle="#222";for(let i=0;i<4;i++)ctx.fillRect(-m.w/2+7+i*7,11,3,m.h-18);ctx.fillStyle="#f00";ctx.fillRect(-9,3,6,3);ctx.fillRect(3,3,6,3)}
   ctx.globalAlpha=1;
-  if(m.hp<m.maxHp||m.boss){
-    const bw=m.boss?52:m.w;
-    ctx.fillStyle="#1a1a1a";ctx.fillRect(-bw/2,-11,bw,5);
-    ctx.fillStyle=m.boss?"#e30":"#d22";ctx.fillRect(-bw/2,-11,bw*(m.hp/m.maxHp),5);
-    if(m.boss){ctx.fillStyle="#fc3";ctx.font="9px sans-serif";ctx.textAlign="center";ctx.fillText("Yêu Vương",0,-15);ctx.textAlign="left"}
-  }
+  if(m.hp<m.maxHp||m.boss){const bw=m.boss?52:m.w;ctx.fillStyle="#1a1a1a";ctx.fillRect(-bw/2,-11,bw,5);ctx.fillStyle=m.boss?"#e30":"#d22";ctx.fillRect(-bw/2,-11,bw*(m.hp/m.maxHp),5);if(m.boss){ctx.fillStyle="#fc3";ctx.font="9px sans-serif";ctx.textAlign="center";ctx.fillText("Yêu Vương",0,-15);ctx.textAlign="left"}}
   ctx.restore();
 }
 
 function draw(){
-  const map=getMap();
-  drawBackground(map);
-
-  // platforms with grass
-  map.platforms.forEach(p=>{
-    ctx.fillStyle="#4a3a28";ctx.fillRect(p.x-cameraX,p.y,p.w,p.h);
-    drawGrassTile(p.x-cameraX,p.y,p.w);
-  });
-
+  const map=getMap();drawBackground(map);
+  map.platforms.forEach(p=>{ctx.fillStyle="#4a3a28";ctx.fillRect(p.x-cameraX,p.y,p.w,p.h);drawGrassTile(p.x-cameraX,p.y,p.w)});
   drawDecor(map);
-
-  // portals
-  map.portals.forEach(p=>{
-    const grd=ctx.createLinearGradient(p.x-cameraX,p.y,p.x-cameraX,p.y+p.h);
-    grd.addColorStop(0,"rgba(70,140,255,.12)");grd.addColorStop(1,"rgba(70,140,255,.4)");
-    ctx.fillStyle=grd;ctx.fillRect(p.x-cameraX,p.y,p.w,p.h);
-    ctx.strokeStyle="#6af";ctx.lineWidth=2;ctx.strokeRect(p.x-cameraX,p.y,p.w,p.h);
-    ctx.fillStyle="#bdf";ctx.font="9px sans-serif";ctx.fillText(p.label,p.x-cameraX-2,p.y-4);
-  });
-
-  // NPCs
+  map.portals.forEach(p=>{const grd=ctx.createLinearGradient(p.x-cameraX,p.y,p.x-cameraX,p.y+p.h);grd.addColorStop(0,"rgba(70,140,255,.12)");grd.addColorStop(1,"rgba(70,140,255,.4)");ctx.fillStyle=grd;ctx.fillRect(p.x-cameraX,p.y,p.w,p.h);ctx.strokeStyle="#6af";ctx.lineWidth=2;ctx.strokeRect(p.x-cameraX,p.y,p.w,p.h);ctx.fillStyle="#bdf";ctx.font="9px sans-serif";ctx.fillText(p.label,p.x-cameraX-2,p.y-4)});
   map.npcs.forEach(n=>{
     ctx.fillStyle="#c98";ctx.fillRect(n.x-cameraX,n.y,18,30);
     ctx.fillStyle="#f0c8a0";ctx.fillRect(n.x-cameraX+2,n.y-9,14,11);
     ctx.fillStyle="#1a2a3a";ctx.fillRect(n.x-cameraX+1,n.y-11,16,5);
-    ctx.fillStyle="#fc3";ctx.font="9px sans-serif";ctx.fillText(n.name,n.x-cameraX-10,n.y-15);
+    ctx.fillStyle="#fc3";ctx.font="9px sans-serif";ctx.fillText(n.name,n.x-cameraX-14,n.y-15);
     if(Math.abs(player.x-n.x)<50&&Math.abs(player.y-n.y)<40){ctx.fillStyle="#fff";ctx.fillText("[E] Nói chuyện",n.x-cameraX-16,n.y-26)}
   });
-
   monsters.forEach(drawPixelMonster);
   if(player.invuln<=0||Math.floor(player.invuln*8)%2===0)drawPixelPlayer(player.x-cameraX,player.y,player.facing,player.anim,player.animFrame);
-
   projectiles.forEach(pr=>{ctx.fillStyle=pr.color;ctx.beginPath();ctx.arc(pr.x-cameraX,pr.y,6,0,Math.PI*2);ctx.fill();if(pr.pierce){ctx.strokeStyle="#adf";ctx.lineWidth=2;ctx.stroke()}});
-  particles.forEach(p=>{
-    if(p.type==="slash"){ctx.strokeStyle="#bdf";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(p.x-cameraX,p.y);ctx.lineTo(p.x-cameraX+p.dir*26,p.y-5);ctx.stroke()}
-    else{ctx.fillStyle=p.color||"#fc6";ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillRect(p.x-cameraX,p.y,3,3);ctx.globalAlpha=1}
-  });
-  // weather leaves
+  particles.forEach(p=>{if(p.type==="slash"){ctx.strokeStyle="#bdf";ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(p.x-cameraX,p.y);ctx.lineTo(p.x-cameraX+p.dir*26,p.y-5);ctx.stroke()}else{ctx.fillStyle=p.color||"#fc6";ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillRect(p.x-cameraX,p.y,3,3);ctx.globalAlpha=1}});
   weatherParticles.forEach(p=>{ctx.fillStyle="#3a7a3a";ctx.globalAlpha=Math.min(1,p.life);ctx.fillRect(p.x-cameraX,p.y,4,3);ctx.globalAlpha=1});
-
-  // path hint arrow
-  if(pathTarget&&pathTarget.mapId===currentMap){
-    const tx=pathTarget.x-cameraX;
-    if(tx>20&&tx<W-20){
-      ctx.fillStyle="rgba(255,200,50,.7)";
-      ctx.beginPath();ctx.moveTo(tx,80);ctx.lineTo(tx-8,95);ctx.lineTo(tx+8,95);ctx.fill();
-      ctx.fillStyle="#fc3";ctx.font="10px sans-serif";ctx.textAlign="center";ctx.fillText("Đích",tx,75);ctx.textAlign="left";
-    }
-  }
-
+  if(pathTarget&&pathTarget.mapId===currentMap){const tx=pathTarget.x-cameraX;if(tx>20&&tx<W-20){ctx.fillStyle="rgba(255,200,50,.7)";ctx.beginPath();ctx.moveTo(tx,80);ctx.lineTo(tx-8,95);ctx.lineTo(tx+8,95);ctx.fill();ctx.fillStyle="#fc3";ctx.font="10px sans-serif";ctx.textAlign="center";ctx.fillText("Đích",tx,75);ctx.textAlign="left"}}
   ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(W/2-75,5,150,18);
-  ctx.fillStyle="#eee";ctx.font="11px sans-serif";ctx.textAlign="center";
-  ctx.fillText(map.name+(map.dungeon?" [Phó Bản]":""),W/2,18);ctx.textAlign="left";
+  ctx.fillStyle="#eee";ctx.font="11px sans-serif";ctx.textAlign="center";ctx.fillText(map.name+(map.dungeon?" [Phó Bản]":"")+(player.flying?" ⚔ Ngự Kiếm":""),W/2,18);ctx.textAlign="left";
   drawMinimap();
 }
-
-function drawMinimap(){
-  const map=getMap();mmCtx.fillStyle="#080810";mmCtx.fillRect(0,0,120,72);
-  const sx=120/map.width,sy=72/600;
-  mmCtx.fillStyle="#2a3a2a";map.platforms.forEach(p=>mmCtx.fillRect(p.x*sx,p.y*sy,p.w*sx,3));
-  mmCtx.fillStyle="#48f";map.portals.forEach(p=>mmCtx.fillRect(p.x*sx,p.y*sy,3,4));
-  mmCtx.fillStyle="#e33";monsters.forEach(m=>{if(!m.dead)mmCtx.fillRect(m.x*sx,m.y*sy,3,3)});
-  mmCtx.fillStyle="#4e8";mmCtx.fillRect(player.x*sx,player.y*sy,3,3);
-  if(pathTarget&&pathTarget.mapId===currentMap){mmCtx.fillStyle="#fc3";mmCtx.fillRect(pathTarget.x*sx,pathTarget.y?pathTarget.y*sy:40,4,4)}
-}
+function drawMinimap(){const map=getMap();mmCtx.fillStyle="#080810";mmCtx.fillRect(0,0,120,72);const sx=120/map.width,sy=72/600;mmCtx.fillStyle="#2a3a2a";map.platforms.forEach(p=>mmCtx.fillRect(p.x*sx,p.y*sy,p.w*sx,3));mmCtx.fillStyle="#48f";map.portals.forEach(p=>mmCtx.fillRect(p.x*sx,p.y*sy,3,4));mmCtx.fillStyle="#e33";monsters.forEach(m=>{if(!m.dead)mmCtx.fillRect(m.x*sx,m.y*sy,3,3)});mmCtx.fillStyle="#4e8";mmCtx.fillRect(player.x*sx,player.y*sy,3,3);if(pathTarget&&pathTarget.mapId===currentMap){mmCtx.fillStyle="#fc3";mmCtx.fillRect(pathTarget.x*sx,40,4,4)}}
 
 // ========== UI ==========
-function openChar(){
-  const atkB=player.buffs.atk||0,defB=player.buffs.def||0;
-  document.getElementById('charStats').innerHTML=`
-    <div class="stat-row"><span>Cảnh giới</span><span>${player.realm}</span></div>
-    <div class="stat-row"><span>Sinh lực</span><span>${Math.ceil(player.hp)}/${player.maxHp}</span></div>
-    <div class="stat-row"><span>Linh lực</span><span>${Math.ceil(player.mp)}/${player.maxMp}</span></div>
-    <div class="stat-row"><span>Công kích</span><span>${player.atk}${atkB?' (+'+atkB+')':''}</span></div>
-    <div class="stat-row"><span>Phòng ngự</span><span>${player.def}${defB?' (+'+defB+')':''}</span></div>
-    <div class="stat-row"><span>Kinh nghiệm</span><span>${player.exp}/${player.maxExp}</span></div>`;
-  document.getElementById('equipSlots').innerHTML=`
-    <div class="equip-slot">Vũ khí<br>${player.equip.weapon?player.equip.weapon.name:'—'}</div>
-    <div class="equip-slot">Áo giáp<br>${player.equip.armor?player.equip.armor.name:'—'}</div>
-    <div class="equip-slot">Phụ kiện<br>${player.equip.accessory?player.equip.accessory.name:'—'}</div>`;
-  document.getElementById('charPanel').style.display='block';
-}
-function openBag(){
-  document.getElementById('bagTabs').innerHTML=`
-    <span class="tab-btn ${bagTab==='all'?'active':''}" onclick="bagTab='all';openBag()">Tất cả</span>
-    <span class="tab-btn ${bagTab==='equip'?'active':''}" onclick="bagTab='equip';openBag()">Trang bị</span>
-    <span class="tab-btn ${bagTab==='herb'?'active':''}" onclick="bagTab='herb';openBag()">Dược liệu</span>
-    <span class="tab-btn ${bagTab==='consumable'?'active':''}" onclick="bagTab='consumable';openBag()">Đan dược</span>`;
-  let items=player.inv;
-  if(bagTab==='equip')items=items.filter(i=>['weapon','armor','accessory'].includes(i.type));
-  if(bagTab==='herb')items=items.filter(i=>i.type==='herb');
-  if(bagTab==='consumable')items=items.filter(i=>i.type==='consumable');
-  document.getElementById('bagContent').innerHTML=items.length?items.map(it=>{const realIdx=player.inv.indexOf(it);return`<div class="inv-item" onclick="useItem(${realIdx})">${it.name}${it.qty&&it.qty>1?' x'+it.qty:''}</div>`}).join(''):'<div style="opacity:.5;font-size:11px">Trống</div>';
-  document.getElementById('bagPanel').style.display='block';
-}
-function openSkill(){
-  document.getElementById('skillList').innerHTML=allSkills.map(sk=>{
-    const owned=player.learnedSkills.includes(sk.id);
-    return`<div class="skill-learn ${owned?'owned':''}" onclick="${owned?'':'tryLearnSkill('+sk.id+')'}"><b>${sk.name}</b> ${owned?'(Đã học)':'(Chưa học)'}<br><span style="opacity:.65;font-size:10px">${sk.desc} | MP:${sk.mp} CD:${sk.cd}s</span></div>`;
-  }).join('');
-  document.getElementById('skillPanel').style.display='block';
-}
-function openAlchemy(){
-  const herbs=player.inv.filter(i=>i.type==='herb');
-  document.getElementById('alchemyInfo').textContent='Dược liệu: '+(herbs.map(h=>h.name+' x'+h.qty).join(', ')||'Không có');
-  document.getElementById('recipeList').innerHTML=recipes.map(r=>{
-    const can=r.herbs.every(h=>{const inv=player.inv.find(i=>i.id===h.id);return inv&&inv.qty>=h.qty});
-    return`<div class="recipe" style="opacity:${can?1:.4}" onclick="${can?'craft(\''+r.id+'\')':''}"><b>${r.name}</b> - ${r.desc}<br><span style="font-size:10px;opacity:.65">${r.herbs.map(h=>h.id+' x'+h.qty).join(', ')}</span></div>`;
-  }).join('');
-  document.getElementById('alchemyPanel').style.display='block';
-}
-function openQuest(){
-  document.getElementById('questList').innerHTML=quests.map(q=>{
-    let st=q.status==="active"?"[Đang làm]":q.status==="done"?"[Hoàn thành]":"[Chưa mở]";
-    return`<div class="quest-item ${q.status} ${q.id===activeQuestId?'active':''}" onclick="selectQuest('${q.id}')">
-      <b>${q.name}</b> ${st}<br><span style="opacity:.7">${q.desc}</span>
-      ${q.status==="active"?`<br><span style="color:#fc3">Tiến độ: ${q.progress}/${q.target}</span>`:''}
-    </div>`;
-  }).join('');
-  document.getElementById('questPanel').style.display='block';
-}
+function openChar(){const atkB=player.buffs.atk||0,defB=player.buffs.def||0;document.getElementById('charStats').innerHTML=`<div class="stat-row"><span>Cảnh giới</span><span>${player.realm}</span></div><div class="stat-row"><span>Sinh lực</span><span>${Math.ceil(player.hp)}/${player.maxHp}</span></div><div class="stat-row"><span>Linh lực</span><span>${Math.ceil(player.mp)}/${player.maxMp}</span></div><div class="stat-row"><span>Công kích</span><span>${player.atk}${atkB?' (+'+atkB+')':''}</span></div><div class="stat-row"><span>Phòng ngự</span><span>${player.def}${defB?' (+'+defB+')':''}</span></div><div class="stat-row"><span>Linh thạch</span><span>${player.gold}</span></div>`;document.getElementById('equipSlots').innerHTML=`<div class="equip-slot">Vũ khí<br>${player.equip.weapon?player.equip.weapon.name:'—'}</div><div class="equip-slot">Áo giáp<br>${player.equip.armor?player.equip.armor.name:'—'}</div><div class="equip-slot">Phụ kiện<br>${player.equip.accessory?player.equip.accessory.name:'—'}</div>`;document.getElementById('charPanel').style.display='block'}
+function openBag(){document.getElementById('bagTabs').innerHTML=`<span class="tab-btn ${bagTab==='all'?'active':''}" onclick="bagTab='all';openBag()">Tất cả</span><span class="tab-btn ${bagTab==='equip'?'active':''}" onclick="bagTab='equip';openBag()">Trang bị</span><span class="tab-btn ${bagTab==='herb'?'active':''}" onclick="bagTab='herb';openBag()">Dược liệu</span><span class="tab-btn ${bagTab==='consumable'?'active':''}" onclick="bagTab='consumable';openBag()">Đan dược</span>`;let items=player.inv;if(bagTab==='equip')items=items.filter(i=>['weapon','armor','accessory'].includes(i.type));if(bagTab==='herb')items=items.filter(i=>i.type==='herb');if(bagTab==='consumable')items=items.filter(i=>i.type==='consumable');document.getElementById('bagContent').innerHTML=items.length?items.map(it=>{const realIdx=player.inv.indexOf(it);return`<div class="inv-item" onclick="useItem(${realIdx})">${it.name}${it.qty&&it.qty>1?' x'+it.qty:''}</div>`}).join(''):'<div style="opacity:.5;font-size:11px">Trống</div>';document.getElementById('bagPanel').style.display='block'}
+function openSkill(){document.getElementById('skillList').innerHTML=allSkills.map(sk=>{const owned=player.learnedSkills.includes(sk.id);return`<div class="skill-learn ${owned?'owned':''}" onclick="${owned?'':'tryLearnSkill('+sk.id+')'}"><b>${sk.name}</b> ${owned?'(Đã học)':'(Chưa học)'}<br><span style="opacity:.65;font-size:10px">${sk.desc} | MP:${sk.mp} CD:${sk.cd}s</span></div>`}).join('');document.getElementById('skillPanel').style.display='block'}
+function openAlchemy(){const herbs=player.inv.filter(i=>i.type==='herb');document.getElementById('alchemyInfo').textContent='Dược liệu: '+(herbs.map(h=>h.name+' x'+h.qty).join(', ')||'Không có');document.getElementById('recipeList').innerHTML=recipes.map(r=>{const can=r.herbs.every(h=>{const inv=player.inv.find(i=>i.id===h.id);return inv&&inv.qty>=h.qty});return`<div class="recipe" style="opacity:${can?1:.4}" onclick="${can?'craft(\''+r.id+'\')':''}"><b>${r.name}</b> - ${r.desc}<br><span style="font-size:10px;opacity:.65">${r.herbs.map(h=>h.id+' x'+h.qty).join(', ')}</span></div>`}).join('');document.getElementById('alchemyPanel').style.display='block'}
+function openQuest(){document.getElementById('questList').innerHTML=quests.map(q=>{let st=q.status==="active"?"[Đang làm]":q.status==="done"?"[Hoàn thành]":"[Chưa mở]";return`<div class="quest-item ${q.status} ${q.id===activeQuestId?'active':''}" onclick="selectQuest('${q.id}')"><b>${q.name}</b> ${st}<br><span style="opacity:.7">${q.desc}</span>${q.status==="active"?`<br><span style="color:#fc3">Tiến độ: ${q.progress}/${q.target}</span>`:''}</div>`}).join('');document.getElementById('questPanel').style.display='block'}
 function selectQuest(id){const q=quests.find(x=>x.id===id);if(q&&q.status==="active"){activeQuestId=id;updateQuestHint();openQuest()}}
 
-function craft(rid){
-  const r=recipes.find(x=>x.id===rid);if(!r)return;
-  r.herbs.forEach(h=>{const inv=player.inv.find(i=>i.id===h.id);if(inv){inv.qty-=h.qty;if(inv.qty<=0)player.inv=player.inv.filter(i=>i!==inv)}});
-  const exist=player.inv.find(i=>i.id===rid);
-  if(exist)exist.qty=(exist.qty||1)+1;
-  else{const item={id:rid,name:r.name,type:"consumable",qty:1};if(r.effect.heal)item.heal=r.effect.heal;if(r.effect.mana)item.mana=r.effect.mana;if(r.effect.atkBuff){item.atkBuff=r.effect.atkBuff;item.dur=r.effect.dur}if(r.effect.defBuff){item.defBuff=r.effect.defBuff;item.dur=r.effect.dur}player.inv.push(item)}
-  alert("Luyện thành: "+r.name);openAlchemy();
-}
-function useItem(idx){
-  const it=player.inv[idx];if(!it)return;
-  if(["weapon","armor","accessory"].includes(it.type)){
-    const slot=it.type;
-    if(player.equip[slot]){const old=player.equip[slot];player.inv.push({...old,qty:1});player.atk-=old.atk||0;player.def-=old.def||0;if(old.hp)player.maxHp-=old.hp;if(old.mp)player.maxMp-=old.mp}
-    player.equip[slot]=it;player.atk+=(it.atk||0);player.def+=(it.def||0);if(it.hp){player.maxHp+=it.hp;player.hp+=it.hp}if(it.mp){player.maxMp+=it.mp;player.mp+=it.mp}
-    player.inv.splice(idx,1);alert("Trang bị: "+it.name);
-  }else if(it.type==="consumable"){
-    if(it.heal)player.hp=Math.min(player.maxHp,player.hp+it.heal);
-    if(it.mana)player.mp=Math.min(player.maxMp,player.mp+it.mana);
-    if(it.atkBuff){player.buffs.atk=it.atkBuff;player.buffs.atkTimer=it.dur}
-    if(it.defBuff){player.buffs.def=it.defBuff;player.buffs.defTimer=it.dur}
-    it.qty--;if(it.qty<=0)player.inv.splice(idx,1);updateHUD();
+function openShop(type){
+  currentShopType=type;
+  const titles={weapon:"Cửa Hàng Vũ Khí",armor:"Cửa Hàng Trang Bị",herb:"Tiệm Dược Liệu",enhance:"Cường Hóa",cook:"Nấu Ăn",alchemy:"Luyện Đan"};
+  document.getElementById('shopTitle').textContent=titles[type]||"Cửa Hàng";
+  let html="";
+  if(type==="weapon"){
+    ["moc_kiem","thiet_kiem","huyen_kiem"].forEach(id=>{const e=equipDb[id];html+=`<div class="shop-item" onclick="buyItem('${id}')">${e.name} — ATK+${e.atk} — ${e.price} linh thạch</div>`});
+  }else if(type==="armor"){
+    ["vai_ao","da_giap","linh_giap","ngoc_boi","huyet_giac"].forEach(id=>{const e=equipDb[id];html+=`<div class="shop-item" onclick="buyItem('${id}')">${e.name} — DEF+${e.def||0} — ${e.price} linh thạch</div>`});
+  }else if(type==="herb"){
+    [{id:"huyet_tinh",name:"Huyết Tinh Thảo",price:8},{id:"linh_thao",name:"Linh Thảo",price:10},{id:"thanh_hoa",name:"Thanh Hoa",price:12},{id:"hoa_hong",name:"Hoa Hồng Yêu",price:15}].forEach(h=>{html+=`<div class="shop-item" onclick="buyHerb('${h.id}',${h.price})">${h.name} — ${h.price} linh thạch</div>`});
+  }else if(type==="enhance"){
+    html=`<div class="shop-item" onclick="enhanceEquip('weapon')">Cường hóa Vũ khí (+3 ATK) — 30 linh thạch</div>
+          <div class="shop-item" onclick="enhanceEquip('armor')">Cường hóa Áo giáp (+3 DEF) — 30 linh thạch</div>
+          <div style="font-size:11px;opacity:.7;margin-top:8px">Cần đang trang bị món tương ứng</div>`;
+  }else if(type==="cook"){
+    cookRecipes.forEach(r=>{html+=`<div class="shop-item" onclick="doCook('${r.id}')">${r.name} — ${r.desc}<br><span style="font-size:10px;opacity:.65">Cần: ${r.cost.map(c=>c.id+' x'+c.qty).join(', ')}</span></div>`});
   }
-  openBag();
+  document.getElementById('shopContent').innerHTML=html||'<div style="opacity:.5">Trống</div>';
+  document.getElementById('shopPanel').style.display='block';
 }
-function tryLearnSkill(sid){
-  if(player.learnedSkills.includes(sid))return;
-  const need=[0,0,0,3,4,5,4,6][sid];
-  if(player.level<need){alert("Cần Luyện Khí kỳ "+need);return}
-  player.learnedSkills.push(sid);buildSkillButtons();alert("Đã học: "+allSkills[sid].name);openSkill();
-}
-function closePanels(){['charPanel','bagPanel','skillPanel','alchemyPanel','questPanel'].forEach(id=>document.getElementById(id).style.display='none')}
+function buyItem(id){const e=equipDb[id];if(player.gold<e.price){alert("Không đủ linh thạch!");return}player.gold-=e.price;addItem(id);updateHUD();alert("Đã mua: "+e.name)}
+function buyHerb(id,price){if(player.gold<price){alert("Không đủ linh thạch!");return}player.gold-=price;addItem(id);updateHUD();alert("Đã mua dược liệu")}
+function enhanceEquip(slot){const eq=player.equip[slot];if(!eq){alert("Chưa trang bị!");return}if(player.gold<30){alert("Không đủ linh thạch!");return}player.gold-=30;if(slot==="weapon"){eq.atk=(eq.atk||0)+3;player.atk+=3}else{eq.def=(eq.def||0)+3;player.def+=3}updateHUD();alert("Cường hóa thành công!")}
+function doCook(rid){const r=cookRecipes.find(x=>x.id===rid);if(!r)return;const can=r.cost.every(c=>{const inv=player.inv.find(i=>i.id===c.id);return inv&&inv.qty>=c.qty});if(!can){alert("Thiếu nguyên liệu!");return}r.cost.forEach(c=>{const inv=player.inv.find(i=>i.id===c.id);inv.qty-=c.qty;if(inv.qty<=0)player.inv=player.inv.filter(i=>i!==inv)});player.hp=Math.min(player.maxHp,player.hp+r.heal);player.mp=Math.min(player.maxMp,player.mp+r.mana);updateHUD();alert("Nấu xong: "+r.name+" — Đã hồi phục!")}
+
+function craft(rid){const r=recipes.find(x=>x.id===rid);if(!r)return;r.herbs.forEach(h=>{const inv=player.inv.find(i=>i.id===h.id);if(inv){inv.qty-=h.qty;if(inv.qty<=0)player.inv=player.inv.filter(i=>i!==inv)}});const exist=player.inv.find(i=>i.id===rid);if(exist)exist.qty=(exist.qty||1)+1;else{const item={id:rid,name:r.name,type:"consumable",qty:1};if(r.effect.heal)item.heal=r.effect.heal;if(r.effect.mana)item.mana=r.effect.mana;if(r.effect.atkBuff){item.atkBuff=r.effect.atkBuff;item.dur=r.effect.dur}if(r.effect.defBuff){item.defBuff=r.effect.defBuff;item.dur=r.effect.dur}player.inv.push(item)}alert("Luyện thành: "+r.name);openAlchemy()}
+function useItem(idx){const it=player.inv[idx];if(!it)return;if(["weapon","armor","accessory"].includes(it.type)){const slot=it.type;if(player.equip[slot]){const old=player.equip[slot];player.inv.push({...old,qty:1});player.atk-=old.atk||0;player.def-=old.def||0;if(old.hp)player.maxHp-=old.hp;if(old.mp)player.maxMp-=old.mp}player.equip[slot]=it;player.atk+=(it.atk||0);player.def+=(it.def||0);if(it.hp){player.maxHp+=it.hp;player.hp+=it.hp}if(it.mp){player.maxMp+=it.mp;player.mp+=it.mp}player.inv.splice(idx,1);alert("Trang bị: "+it.name)}else if(it.type==="consumable"){if(it.heal)player.hp=Math.min(player.maxHp,player.hp+it.heal);if(it.mana)player.mp=Math.min(player.maxMp,player.mp+it.mana);if(it.atkBuff){player.buffs.atk=it.atkBuff;player.buffs.atkTimer=it.dur}if(it.defBuff){player.buffs.def=it.defBuff;player.buffs.defTimer=it.dur}it.qty--;if(it.qty<=0)player.inv.splice(idx,1);updateHUD()}openBag()}
+function tryLearnSkill(sid){if(player.learnedSkills.includes(sid))return;const need=[0,0,0,3,4,5,4,6][sid];if(player.level<need){alert("Cần Luyện Khí kỳ "+need);return}player.learnedSkills.push(sid);buildSkillButtons();alert("Đã học: "+allSkills[sid].name);openSkill()}
+function closePanels(){['charPanel','bagPanel','skillPanel','alchemyPanel','questPanel','shopPanel'].forEach(id=>document.getElementById(id).style.display='none')}
 function closeDialogue(){document.getElementById('dialogue').style.display='none'}
-function tryTalk(){
-  const map=getMap();
-  for(const n of map.npcs){if(Math.abs(player.x-n.x)<55&&Math.abs(player.y-n.y)<45){showDialogue(n);break}}
-}
+function tryTalk(){const map=getMap();for(const n of map.npcs){if(Math.abs(player.x-n.x)<55&&Math.abs(player.y-n.y)<45){showDialogue(n);break}}}
 function showDialogue(npc){
   document.getElementById('dlgName').textContent=npc.name;
-  let text="";
-  if(npc.type==="quest"){
-    const q=quests.find(x=>x.id==="q1");
-    if(q.status==="done")text="Ngươi đã giúp làng. Hãy thử Phó Bản (cổng bên trái).";
-    else text=`Diệt 5 yêu thú ở Rừng Ngoại Thành. (Hiện: ${q.progress}/${q.target})`;
-  }else if(npc.type==="master"){
-    text="Mở bảng Kỹ Năng để học đạo thuật (cần đủ cảnh giới).";
-    const q2=quests.find(x=>x.id==="q2");if(q2.status==="active"){q2.progress=1;q2.status="done";alert("Nhiệm vụ hoàn thành: Thăm Sư Phụ")}
-  }else if(npc.type==="alchemy")text="Thu thập dược liệu từ yêu thú rồi dùng bảng Luyện Đan.";
+  let text="",actions=`<button class="btn" onclick="closeDialogue()" style="font-size:10px">Đóng</button>`;
+  if(npc.type==="quest"){const q=quests.find(x=>x.id==="q1");if(q.status==="done")text="Ngươi đã giúp làng. Hãy thử Phó Bản (cổng bên trái).";else text=`Diệt 8 yêu thú ở Rừng Ngoại. (Hiện: ${q.progress}/${q.target})`}
+  else if(npc.type==="master"){text="Mở bảng Kỹ Năng để học đạo thuật (cần đủ cảnh giới).";actions=`<button class="btn" onclick="closeDialogue();openSkill()" style="font-size:10px">Học Võ</button> `+actions;const q2=quests.find(x=>x.id==="q2");if(q2.status==="active"){q2.progress=1;q2.status="done";alert("Nhiệm vụ hoàn thành: Thăm Sư Phụ")}}
+  else if(npc.type==="alchemy"){text="Thu thập dược liệu rồi luyện đan.";actions=`<button class="btn" onclick="closeDialogue();openAlchemy()" style="font-size:10px">Luyện Đan</button> `+actions}
+  else if(npc.type==="weapon"){text="Ta bán kiếm đủ loại. Muốn xem hàng không?";actions=`<button class="btn" onclick="closeDialogue();openShop('weapon')" style="font-size:10px">Mua Vũ Khí</button> `+actions}
+  else if(npc.type==="armor"){text="Giáp và phụ kiện ở đây cả.";actions=`<button class="btn" onclick="closeDialogue();openShop('armor')" style="font-size:10px">Mua Trang Bị</button> `+actions}
+  else if(npc.type==="herb"){text="Dược liệu tươi mới vừa hái.";actions=`<button class="btn" onclick="closeDialogue();openShop('herb')" style="font-size:10px">Mua Dược Liệu</button> `+actions}
+  else if(npc.type==="enhance"){text="Ta có thể cường hóa trang bị đang mặc.";actions=`<button class="btn" onclick="closeDialogue();openShop('enhance')" style="font-size:10px">Cường Hóa</button> `+actions}
+  else if(npc.type==="cook"){text="Đói thì nấu ăn đi, hồi máu hồi mana nhanh.";actions=`<button class="btn" onclick="closeDialogue();openShop('cook')" style="font-size:10px">Nấu Ăn</button> `+actions}
   document.getElementById('dlgText').textContent=text;
+  document.getElementById('dlgActions').innerHTML=actions;
   document.getElementById('dialogue').style.display='block';
   updateQuestHint();
 }
 
-// ========== LOOP ==========
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
 buildSkillButtons();loadMap(0);updateHUD();updateQuestHint();requestAnimationFrame(loop);
